@@ -9,6 +9,7 @@ GitHub организации/тима `LGame` нет — это репозит�
 |---|---|---|
 | `main` | `contract.json` — общий контракт, этот README | оба |
 | `feat/godot-ui` | `godot/` — клиент на Godot 4 | Godot-разработчик |
+| `feat/godot-3d` | 3D-база в том же `godot/`: модель детектива, карта деревни, `scenes/world/World.tscn` | Godot-разработчик |
 
 Правила спринта:
 
