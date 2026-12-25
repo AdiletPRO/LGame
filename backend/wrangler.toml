@@ -1,0 +1,10 @@
+name = "lgame-ai-proxy"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Секреты и настройки задаются через `wrangler secret put` / `.dev.vars`,
+# переменные без секретов можно добавить сюда:
+# [vars]
+# LLM_API_URL = "https://api.openai.com/v1/chat/completions"
+# LLM_MODEL = "gpt-4o-mini"
+# CORS_ORIGIN = "*"

@@ -1,0 +1,16 @@
+{
+  "name": "lgame-ai-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "POST /api/turn proxy for LGame (contract.json v1.0): Node server + Cloudflare Worker, zero runtime dependencies",
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "worker:dev": "wrangler dev",
+    "worker:deploy": "wrangler deploy"
+  }
+}

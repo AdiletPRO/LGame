@@ -1,0 +1,13 @@
+{
+  "player_text": "You said you were home asleep, but you were at the forge with the lantern!",
+  "language": "English",
+  "level": "B1",
+  "trust": 55,
+  "suspicion": 30,
+  "clue_flags": ["saw_lantern"],
+  "weak_spots": ["past_tense"],
+  "recent_history": [
+    { "role": "player", "text": "What did you see that night?" },
+    { "role": "npc", "text": "I saw a lantern by the forge. But I was home. Mostly." }
+  ]
+}
