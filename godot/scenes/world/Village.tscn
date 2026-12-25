@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/village_builder.gd" id="1_l6ync"]
+
+[node name="Village" type="Node3D" unique_id=295247023]
+script = ExtResource("1_l6ync")

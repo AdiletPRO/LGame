@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/character/detective_player.gd" id="1_4ga1y"]
+[ext_resource type="Script" path="res://scripts/character/detective_model.gd" id="2_1cs11"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_7vh5b"]
+radius = 0.35
+height = 1.7
+
+[node name="Detective" type="CharacterBody3D" unique_id=1906863850]
+script = ExtResource("1_4ga1y")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1495160740]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_7vh5b")
+
+[node name="Model" type="Node3D" parent="." unique_id=618098428]
+script = ExtResource("2_1cs11")
