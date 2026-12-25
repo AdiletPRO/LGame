@@ -1,0 +1,274 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_elqb8"]
+
+[node name="Main" type="Control" unique_id=451913241]
+layout_mode = 3
+anchors_preset = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_elqb8")
+
+[node name="ParallaxBackground" type="ParallaxBackground" parent="." unique_id=954851521]
+
+[node name="LayerFar" type="ParallaxLayer" parent="ParallaxBackground" unique_id=450046153]
+motion_scale = Vector2(0.15, 0.15)
+
+[node name="LayerFarRect" type="ColorRect" parent="ParallaxBackground/LayerFar" unique_id=107517044]
+offset_right = 1152.0
+offset_bottom = 648.0
+color = Color(0.1, 0.13, 0.2, 1)
+
+[node name="LayerMid" type="ParallaxLayer" parent="ParallaxBackground" unique_id=837392599]
+motion_scale = Vector2(0.45, 0.45)
+
+[node name="LayerMidRect" type="ColorRect" parent="ParallaxBackground/LayerMid" unique_id=1593089836]
+offset_right = 1152.0
+offset_bottom = 648.0
+color = Color(0.17, 0.2, 0.28, 1)
+
+[node name="LayerNear" type="ParallaxLayer" parent="ParallaxBackground" unique_id=1370688890]
+motion_scale = Vector2(0.8, 0.8)
+
+[node name="LayerNearRect" type="ColorRect" parent="ParallaxBackground/LayerNear" unique_id=1640357901]
+offset_top = 478.0
+offset_right = 1152.0
+offset_bottom = 648.0
+color = Color(0.07, 0.08, 0.11, 1)
+
+[node name="UI" type="MarginContainer" parent="." unique_id=758157627]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="RootVBox" type="VBoxContainer" parent="UI" unique_id=504138288]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SetupPanel" type="PanelContainer" parent="UI/RootVBox" unique_id=1516952695]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SetupBox" type="VBoxContainer" parent="UI/RootVBox/SetupPanel" unique_id=2120574389]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="UI/RootVBox/SetupPanel/SetupBox" unique_id=117596881]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "LGame — допрос у фонаря"
+horizontal_alignment = 1
+
+[node name="HintLabel" type="Label" parent="UI/RootVBox/SetupPanel/SetupBox" unique_id=543347125]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "2.5D-детектив: допросите NPC на иностранном языке и выведите его на алиби."
+horizontal_alignment = 1
+
+[node name="LanguageRow" type="HBoxContainer" parent="UI/RootVBox/SetupPanel/SetupBox" unique_id=1726705825]
+layout_mode = 2
+
+[node name="LanguageLabel" type="Label" parent="UI/RootVBox/SetupPanel/SetupBox/LanguageRow" unique_id=1270680068]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Язык:"
+
+[node name="LanguageOption" type="OptionButton" parent="UI/RootVBox/SetupPanel/SetupBox/LanguageRow" unique_id=214179210]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+
+[node name="LevelRow" type="HBoxContainer" parent="UI/RootVBox/SetupPanel/SetupBox" unique_id=1576969332]
+layout_mode = 2
+
+[node name="LevelLabel" type="Label" parent="UI/RootVBox/SetupPanel/SetupBox/LevelRow" unique_id=1095937173]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Уровень:"
+
+[node name="LevelOption" type="OptionButton" parent="UI/RootVBox/SetupPanel/SetupBox/LevelRow" unique_id=1036649940]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+
+[node name="StartButton" type="Button" parent="UI/RootVBox/SetupPanel/SetupBox" unique_id=1559977919]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Начать допрос"
+
+[node name="GamePanel" type="VBoxContainer" parent="UI/RootVBox" unique_id=1679247143]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="TopBar" type="HBoxContainer" parent="UI/RootVBox/GamePanel" unique_id=1752445270]
+layout_mode = 2
+
+[node name="NpcNameLabel" type="Label" parent="UI/RootVBox/GamePanel/TopBar" unique_id=1875010199]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "NPC — смотритель у крыльца"
+
+[node name="EmotionLabel" type="Label" parent="UI/RootVBox/GamePanel/TopBar" unique_id=466578713]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Эмоция: neutral"
+
+[node name="StatsBox" type="VBoxContainer" parent="UI/RootVBox/GamePanel" unique_id=1219400733]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TrustRow" type="HBoxContainer" parent="UI/RootVBox/GamePanel/StatsBox" unique_id=1133698863]
+layout_mode = 2
+
+[node name="TrustLabel" type="Label" parent="UI/RootVBox/GamePanel/StatsBox/TrustRow" unique_id=328367820]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Доверие: 50"
+
+[node name="TrustBar" type="ProgressBar" parent="UI/RootVBox/GamePanel/StatsBox/TrustRow" unique_id=977893975]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+value = 50.0
+show_percentage = false
+
+[node name="SuspicionRow" type="HBoxContainer" parent="UI/RootVBox/GamePanel/StatsBox" unique_id=737967044]
+layout_mode = 2
+
+[node name="SuspicionLabel" type="Label" parent="UI/RootVBox/GamePanel/StatsBox/SuspicionRow" unique_id=1629452305]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Подозрение: 20"
+
+[node name="SuspicionBar" type="ProgressBar" parent="UI/RootVBox/GamePanel/StatsBox/SuspicionRow" unique_id=673945093]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+value = 20.0
+show_percentage = false
+
+[node name="Body" type="HBoxContainer" parent="UI/RootVBox/GamePanel" unique_id=835362064]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="LeftBox" type="VBoxContainer" parent="UI/RootVBox/GamePanel/Body" unique_id=2089995144]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="NpcPortrait" type="PanelContainer" parent="UI/RootVBox/GamePanel/Body/LeftBox" unique_id=967402586]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 210)
+layout_mode = 2
+
+[node name="PortraitLabel" type="Label" parent="UI/RootVBox/GamePanel/Body/LeftBox/NpcPortrait" unique_id=2097083350]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "NPC
+neutral"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="NpcReplyLabel" type="RichTextLabel" parent="UI/RootVBox/GamePanel/Body/LeftBox" unique_id=1271996696]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 18
+text = "…"
+
+[node name="Notebook" type="TabContainer" parent="UI/RootVBox/GamePanel/Body" unique_id=1550121962]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+current_tab = 0
+
+[node name="CluesTab" type="VBoxContainer" parent="UI/RootVBox/GamePanel/Body/Notebook" unique_id=1042349076]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 0
+
+[node name="ClueList" type="ItemList" parent="UI/RootVBox/GamePanel/Body/Notebook/CluesTab" unique_id=444541736]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="WeakSpotsTab" type="VBoxContainer" parent="UI/RootVBox/GamePanel/Body/Notebook" unique_id=618932116]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 1
+
+[node name="WeakSpotsList" type="ItemList" parent="UI/RootVBox/GamePanel/Body/Notebook/WeakSpotsTab" unique_id=1581637071]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="InputRow" type="HBoxContainer" parent="UI/RootVBox/GamePanel" unique_id=178464245]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PlayerInput" type="LineEdit" parent="UI/RootVBox/GamePanel/InputRow" unique_id=1552451637]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Спросите NPC... (до 160 символов)"
+max_length = 160
+
+[node name="CharCountLabel" type="Label" parent="UI/RootVBox/GamePanel/InputRow" unique_id=342567987]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "0/160"
+
+[node name="SendButton" type="Button" parent="UI/RootVBox/GamePanel/InputRow" unique_id=514021951]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Отправить"
+
+[node name="StatusLabel" type="Label" parent="UI/RootVBox/GamePanel" unique_id=2126948009]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+
+[node name="EndOverlay" type="PanelContainer" parent="." unique_id=2093625328]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Center" type="CenterContainer" parent="EndOverlay" unique_id=134137870]
+layout_mode = 2
+
+[node name="EndBox" type="VBoxContainer" parent="EndOverlay/Center" unique_id=1573890249]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="EndTitleLabel" type="Label" parent="EndOverlay/Center/EndBox" unique_id=1771750886]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "Дело раскрыто"
+
+[node name="EndTextLabel" type="Label" parent="EndOverlay/Center/EndBox" unique_id=1867801702]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
+
+[node name="RestartButton" type="Button" parent="EndOverlay/Center/EndBox" unique_id=1738612626]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Играть снова"

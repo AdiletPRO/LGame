@@ -1,0 +1,73 @@
+# LGame — клиент Godot 4 (ветка feat/godot-ui)
+
+Общий контракт API — в корневом `../contract.json`. Имена полей оттуда не переименовывать:
+`player_text, language, level, trust, suspicion, clue_flags, weak_spots, recent_history` (запрос) и
+`npc_text, emotion, trust_delta, suspicion_delta, clue_flags, grammar_note, weak_spots, off_topic, ending` (ответ).
+
+## Запуск
+
+1. Открыть `project.godot` в Godot 4.x, Play (F5). Главная сцена — `scenes/Main.tscn`.
+2. Выбрать язык (`English/Spanish/French/Mandarin/Kazakh`) и уровень (`A1/A2/B1`) → «Начать допрос».
+3. Задавать вопросы NPC (до 160 символов, Enter или «Отправить»). За 4 хода на моке проходится весь цикл до победы.
+
+Проверка без редактора (нужен только бинарь godot):
+
+```bash
+godot --headless --path . res://tests/SmokeTest.tscn   # SMOKE_OK в конце
+```
+
+## Структура Main.tscn
+
+```
+Main (Control, scripts/main.gd)
+├─ ParallaxBackground          # 2.5D-фон: 3 ParallaxLayer (Far 0.15 / Mid 0.45 / Near 0.80),
+│                              # сейчас ColorRect-заглушки; арт кладётся спрайтами вместо ColorRect
+├─ UI (MarginContainer)
+│  └─ RootVBox (VBoxContainer)
+│     ├─ SetupPanel           # выбор языка (LanguageOption) и уровня (LevelOption), StartButton
+│     └─ GamePanel (VBoxContainer)
+│        ├─ TopBar            # NpcNameLabel и EmotionLabel (neutral/nervous/angry/cooperative)
+│        ├─ StatsBox          # TrustBar/TrustLabel и SuspicionBar/SuspicionLabel (ProgressBar 0..100)
+│        ├─ Body (HBoxContainer)
+│        │  ├─ LeftBox        # NpcPortrait (PanelContainer; эмоция = modulate по цвету, арт — TextureRect внутрь)
+│        │  │                 # и NpcReplyLabel (RichTextLabel, реплика NPC)
+│        │  └─ Notebook (TabContainer)
+│        │     ├─ CluesTab → ClueList            # вкладка «Улики»
+│        │     └─ WeakSpotsTab → WeakSpotsList   # вкладка «Заметки по речи»
+│        ├─ InputRow          # PlayerInput (LineEdit, max_length=160), CharCountLabel "0/160", SendButton
+│        └─ StatusLabel       # ошибки сети, grammar_note, off_topic, подсказки
+└─ EndOverlay (PanelContainer, скрыт)  # EndTitleLabel/EndTextLabel + RestartButton: победа (alibi_broken) / провал (suspicion >= 80)
+```
+
+Все узлы, к которым обращается `main.gd`, помечены `unique_name_in_owner` и доступны как `%SendButton` и т.д. Новые узлы в редакторе — помечать так же.
+
+## Логика: Autoload GameState (`scripts/GameState.gd`)
+
+- State Machine `Phase {SETUP, PLAYING, WIN, LOSE}`, старт: trust=50, suspicion=20.
+- `build_request()` собирает ровно `turn_request` из контракта; `apply_response()` применяет `trust_delta/suspicion_delta` с clamp ±10 за ход и clamp шкал 0..100.
+- `clue_flags` и `weak_spots` мержятся без дублей, мусорные флаги вне списка контракта отбрасываются.
+- `recent_history` — строго последние 6 реплик `{role, text}` (пары player→npc), старые срезаются.
+- Концовки: `alibi_broken` в `clue_flags` → WIN, иначе `suspicion >= 80` → LOSE; серверный `ending` — подсказка, локальная проверка обязательна и здесь есть.
+- Сигналы: `state_changed`, `game_over(ending)`.
+
+## Сеть и мок: Autoload ApiClient (`scripts/ApiClient.gd`)
+
+- `USE_MOCK = true` → читает `res://data/mock.json`, кейс по номеру хода (из `recent_history`), задержка 0.6 c имитирует сеть.
+- Пока идёт запрос: `busy_changed(true)` → `main.gd` блокирует `SendButton` («Ждём ответ…») и `PlayerInput.editable=false`; повторный `send_turn` при busy игнорируется.
+- `USE_MOCK = false` → `HTTPRequest POST` на `API_URL` (по умолчанию `http://127.0.0.1:8000/api/turn`, поправляет бэкендер), таймаут 15 c, `Content-Type: application/json`, тело — `JSON.stringify(request)`.
+- Ошибки (нет сети, HTTP ≠ 2xx, не-JSON, нет `npc_text`) → сигнал `turn_failed(message)`; текст вопроса в поле ввода сохраняется.
+
+## Mock (`data/mock.json`): 4 кейса по порядку ходов
+
+| turn_index | id | Что демонстрирует |
+|---|---|---|
+| 0 | `normal` | обычный ответ, emotion=nervous, +флаг `saw_lantern` |
+| 1 | `grammar_error` | `grammar_note` игроку + запись в `weak_spots` |
+| 2 | `off_topic` | `off_topic=true`, emotion=angry, реплика «не по делу» |
+| 3 | `final` | +флаг `alibi_broken`, `ending="win"` → экран победы |
+
+## Что не сделано на этом этапе (осознанно)
+
+- Экспорта в Web нет, тяжёлых плагинов нет — только встроенные узлы Godot 4.
+- Фон и портрет — цветные заглушки вместо арта (точки замены указаны выше); сам параллакс и смена эмоции по `emotion` уже заведены.
+- Реальный бэкенд подключается правкой двух констант в `ApiClient.gd` (`USE_MOCK`, `API_URL`); `main.gd`/`GameState.gd` при этом не меняются.

@@ -1,0 +1,65 @@
+{
+  "note": "Порядок ходов: 0 обычный ответ, 1 ошибка грамматики, 2 оффтоп, 3 финал. Поля response — ровно turn_response из contract.json.",
+  "cases": [
+    {
+      "id": "normal",
+      "turn_index": 0,
+      "response": {
+        "npc_text": "I... I saw the lantern by the porch at nine. Why are you asking me this?",
+        "emotion": "nervous",
+        "trust_delta": 4,
+        "suspicion_delta": 2,
+        "clue_flags": ["saw_lantern"],
+        "grammar_note": "",
+        "weak_spots": [],
+        "off_topic": false,
+        "ending": ""
+      }
+    },
+    {
+      "id": "grammar_error",
+      "turn_index": 1,
+      "response": {
+        "npc_text": "Your question is unclear, but I was inside after nine. Ask me again, please.",
+        "emotion": "neutral",
+        "trust_delta": -2,
+        "suspicion_delta": 4,
+        "clue_flags": [],
+        "grammar_note": "Past Simple: проверьте согласование времён в вопросе.",
+        "weak_spots": ["Past Simple: согласование времён"],
+        "off_topic": false,
+        "ending": ""
+      }
+    },
+    {
+      "id": "off_topic",
+      "turn_index": 2,
+      "response": {
+        "npc_text": "I will not talk about the weather. Ask me about that night.",
+        "emotion": "angry",
+        "trust_delta": -3,
+        "suspicion_delta": 3,
+        "clue_flags": [],
+        "grammar_note": "",
+        "weak_spots": [],
+        "off_topic": true,
+        "ending": ""
+      }
+    },
+    {
+      "id": "final",
+      "turn_index": 3,
+      "response": {
+        "npc_text": "You are right... I was not inside that night. I saw the lantern and I ran. I am sorry.",
+        "emotion": "cooperative",
+        "trust_delta": 8,
+        "suspicion_delta": -5,
+        "clue_flags": ["alibi_broken"],
+        "grammar_note": "",
+        "weak_spots": [],
+        "off_topic": false,
+        "ending": "win"
+      }
+    }
+  ]
+}
