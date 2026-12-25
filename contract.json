@@ -1,0 +1,50 @@
+{
+  "version": "1.0",
+  "languages": ["English", "Spanish", "French", "Mandarin", "Kazakh"],
+  "levels": ["A1", "A2", "B1"],
+  "emotions": ["neutral", "nervous", "angry", "cooperative"],
+  "clue_flags": ["saw_lantern", "alibi_broken"],
+  "scales": {
+    "trust": {"min": 0, "max": 100, "initial": 50},
+    "suspicion": {"min": 0, "max": 100, "initial": 20},
+    "delta_clamp": [-10, 10]
+  },
+  "input": {"max_length": 160},
+  "history": {
+    "recent_history_limit": 6,
+    "note": "Строго последние 4-6 реплик в хронологическом порядке, элементы: {role: \"player\"|\"npc\", text: string}"
+  },
+  "endings": {
+    "win": {"clue_flag": "alibi_broken"},
+    "lose": {"suspicion_gte": 80}
+  },
+  "endpoints": {
+    "turn": {"method": "POST", "path": "/api/turn"}
+  },
+  "turn_request": {
+    "player_text": "string 1..160, непустой после strip",
+    "language": "одно значение из languages",
+    "level": "A1 | A2 | B1",
+    "trust": "int 0..100, текущее значение ДО хода",
+    "suspicion": "int 0..100, текущее значение ДО хода",
+    "clue_flags": "string[] уже открытые клиентом, без дублей",
+    "weak_spots": "string[] накопленные слабые места речи, без дублей",
+    "recent_history": "[{role, text}] последние 4-6 реплик ДО этого хода"
+  },
+  "turn_response": {
+    "npc_text": "string, реплика NPC",
+    "emotion": "одно значение из emotions",
+    "trust_delta": "int за ход, клиент clamp в [-10, 10]",
+    "suspicion_delta": "int за ход, клиент clamp в [-10, 10]",
+    "clue_flags": "string[] вновь открытые за этот ход, клиент мержит без дублей",
+    "grammar_note": "string, заметка по речи за этот ход; \"\" если ошибок нет",
+    "weak_spots": "string[] актуальный список слабых мест, клиент мержит без дублей",
+    "off_topic": "bool, реплика не по делу",
+    "ending": "string \"\" | \"win\" | \"lose\"; подсказка сервера, клиент дополнительно проверяет локально: alibi_broken -> win, suspicion >= 80 -> lose"
+  },
+  "mock": {
+    "path": "godot/data/mock.json",
+    "use_mock_default": true,
+    "note": "Клиент работает без бэкенда, пока ApiClient.USE_MOCK = true"
+  }
+}
