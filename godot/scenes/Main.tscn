@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_elqb8"]
+[ext_resource type="Script" path="res://scripts/npc_portrait_3d.gd" id="2_portr"]
 
 [node name="Main" type="Control" unique_id=451913241]
 layout_mode = 3
@@ -170,6 +171,7 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 custom_minimum_size = Vector2(300, 210)
 layout_mode = 2
+script = ExtResource("2_portr")
 
 [node name="PortraitLabel" type="Label" parent="UI/RootVBox/GamePanel/Body/LeftBox/NpcPortrait" unique_id=2097083350]
 unique_name_in_owner = true

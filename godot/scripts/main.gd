@@ -9,8 +9,7 @@ extends Control
 
 @onready var _game_panel: VBoxContainer = %GamePanel
 @onready var _emotion_label: Label = %EmotionLabel
-@onready var _npc_portrait: PanelContainer = %NpcPortrait
-@onready var _portrait_label: Label = %PortraitLabel
+@onready var _npc_portrait: PanelContainer = %NpcPortrait ## живой 3D-портрет (npc_portrait_3d.gd)
 @onready var _npc_reply: RichTextLabel = %NpcReplyLabel
 @onready var _trust_bar: ProgressBar = %TrustBar
 @onready var _suspicion_bar: ProgressBar = %SuspicionBar
@@ -31,12 +30,6 @@ extends Control
 
 var _pending_player_text: String = ""
 
-const _EMOTION_COLORS: Dictionary = {
-	"neutral": Color(0.75, 0.78, 0.85),
-	"nervous": Color(0.95, 0.80, 0.45),
-	"angry": Color(0.95, 0.50, 0.45),
-	"cooperative": Color(0.55, 0.90, 0.65),
-}
 const _CLUE_DESCRIPTIONS: Dictionary = {
 	"saw_lantern": "Видел фонарь у крыльца в 21:00",
 	"alibi_broken": "Алиби разрушено: NPC не был внутри",
@@ -143,8 +136,8 @@ func _on_input_changed(text: String) -> void:
 
 func _apply_emotion(emotion: String) -> void:
 	_emotion_label.text = "Эмоция: %s" % emotion
-	_portrait_label.text = "NPC\n%s" % emotion
-	_npc_portrait.modulate = _EMOTION_COLORS.get(emotion, Color.WHITE)
+	if _npc_portrait.has_method("set_emotion"):
+		_npc_portrait.call("set_emotion", emotion)
 
 
 func _refresh() -> void:

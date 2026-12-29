@@ -62,6 +62,19 @@ func _run() -> void:
 	var prompt: Label = world.get_node("HUD/PromptLabel") as Label
 	_check(prompt.text != "", "подсказка у NPC показана: " + prompt.text)
 
+	# Диалог: жилой 3D-портрет NPC в Main.tscn реагирует на эмоцию позой.
+	var dialogue: Node = (load("res://scenes/Main.tscn") as PackedScene).instantiate()
+	add_child(dialogue)
+	await get_tree().create_timer(0.8).timeout
+	var portrait: Node = dialogue.get_node("%NpcPortrait")
+	_check(_has_path(portrait, "PortraitViewportContainer/PortraitViewport/NpcModel"), "диалог: 3D-портрет собран")
+	dialogue.call("_apply_emotion", "angry")
+	_check(str(portrait.call("get_emotion")) == "angry", "диалог: set_emotion(angry) применён")
+	await get_tree().create_timer(0.8).timeout
+	var shoulder_l: Node3D = portrait.get_node_or_null(NodePath("PortraitViewportContainer/PortraitViewport/NpcModel/Model/ShoulderL")) as Node3D
+	_check(shoulder_l != null and shoulder_l.rotation_degrees.z > -15.0, "диалог: angry опускает руки из A-pose (z=%.1f)" % (shoulder_l.rotation_degrees.z if shoulder_l else 999.0))
+	dialogue.queue_free()
+
 	if _failures.is_empty():
 		print("WORLD_SMOKE_OK")
 		get_tree().quit(0)

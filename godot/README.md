@@ -29,7 +29,7 @@ Main (Control, scripts/main.gd)
 │        ├─ TopBar            # NpcNameLabel и EmotionLabel (neutral/nervous/angry/cooperative)
 │        ├─ StatsBox          # TrustBar/TrustLabel и SuspicionBar/SuspicionLabel (ProgressBar 0..100)
 │        ├─ Body (HBoxContainer)
-│        │  ├─ LeftBox        # NpcPortrait (PanelContainer; эмоция = modulate по цвету, арт — TextureRect внутрь)
+│        │  ├─ LeftBox        # NpcPortrait — живой 3D-портрет: SubViewport с моделью (scripts/npc_portrait_3d.gd), эмоция = поза
 │        │  │                 # и NpcReplyLabel (RichTextLabel, реплика NPC)
 │        │  └─ Notebook (TabContainer)
 │        │     ├─ CluesTab → ClueList            # вкладка «Улики»
@@ -69,7 +69,7 @@ Main (Control, scripts/main.gd)
 ## Что не сделано на этом этапе (осознанно)
 
 - Экспорта в Web нет, тяжёлых плагинов нет — только встроенные узлы Godot 4.
-- Фон и портрет — цветные заглушки вместо арта (точки замены указаны выше); сам параллакс и смена эмоции по `emotion` уже заведены.
+- Фон диалога — цветные заглушки вместо арта; портрет NPC уже живой 3D (SubViewport в `NpcPortrait`, поза по `emotion`); параллакс-фон на месте.
 - Реальный бэкенд подключается правкой двух констант в `ApiClient.gd` (`USE_MOCK`, `API_URL`); `main.gd`/`GameState.gd` при этом не меняются.
 
 ## 3D-база (ветка feat/godot-3d): модель детектива и карта деревни
@@ -93,6 +93,7 @@ Main (Control, scripts/main.gd)
   преступления (знак «!») появляется HUD-подсказка «E — допросить NPC»; сама связь с диалогом
   `Main.tscn` — следующий шаг (хук в `scripts/world/npc_placeholder.gd`).
 - **NPC** — тот же `Detective.tscn` с `is_player=false` и другой расцветкой (экспорты `coat_color/hat_color` в `detective_player.gd`).
+- **Портрет в диалоге** — тот же NPC живёт на экране допроса: `scripts/npc_portrait_3d.gd` (узел `NpcPortrait` в `Main.tscn`) рендерит модель в `SubViewport` и по `emotion` меняет позу (руки, кивок головы, покачивание).
 
 Проверка без редактора:
 
