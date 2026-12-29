@@ -1,0 +1,15 @@
+name = "lgame-ai-proxy"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Провайдер и модели для задеплоенного воркера (ключ — секрет LLM_API_KEY,
+# его подхватывает и Gemini-ветка: см. resolveLLMConfig в src/llm.js).
+[vars]
+LLM_PROVIDER = "gemini"
+GEMINI_MODEL = "gemini-3.5-flash"
+GEMINI_FALLBACK_MODEL = "gemini-3.8-flash"
+LLM_TIMEOUT_MS = "12000"
+# CORS_ORIGIN = "*"
+
+# Секреты задаются через `wrangler secret put` / `.dev.vars` (см. .dev.vars.example):
+# Секрет: npx wrangler secret put LLM_API_KEY

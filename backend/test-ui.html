@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LGame · тест бэкенда — допрос Томаса</title>
+<style>
+  :root {
+    --bg: #0d1016;
+    --panel: #141924;
+    --panel-2: #1a2130;
+    --border: #263045;
+    --text: #e8ecf4;
+    --muted: #8d98ad;
+    --accent: #6ea8fe;
+    --user: #24344f;
+    --npc: #1a2130;
+    --ok: #5fd39a;
+    --warn: #f0b35b;
+    --bad: #ff7b7b;
+    --radius: 12px;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+  body { min-height: 100dvh; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  .app {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 14px 16px 16px;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: .01em; }
+  .subtitle { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+  .subtitle code {
+    color: var(--accent);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+
+  .btn {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 12px;
+    font-size: 13px;
+    color: var(--text);
+    transition: border-color .15s, background .15s;
+  }
+  .btn:hover:not(:disabled) { border-color: #3b4a66; background: #20293a; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.primary {
+    background: linear-gradient(180deg, #4c8ef7, #3a74d8);
+    border-color: #5b9bff;
+    color: #fff;
+    font-weight: 600;
+  }
+  .btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #5a9bff, #4380e6); }
+
+  .layout {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+    gap: 14px;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    min-height: 0;
+  }
+  .chat-panel { display: flex; flex-direction: column; overflow: hidden; }
+
+  .controls {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(255, 255, 255, .015);
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+  }
+  select {
+    appearance: none;
+    background-color: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 28px 7px 10px;
+    font: inherit;
+    font-size: 13px;
+    text-transform: none;
+    letter-spacing: 0;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+      linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+  }
+  select:focus, textarea:focus { outline: 2px solid rgba(110, 168, 254, .45); outline-offset: 1px; }
+  select:disabled { opacity: .55; }
+
+  .stats { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--muted);
+    background: rgba(255, 255, 255, .035);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 9px;
+    white-space: nowrap;
+  }
+
+  .banner {
+    margin: 10px 14px 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.45;
+    border: 1px solid;
+  }
+  .banner[hidden] { display: none; }
+  .banner.win { background: rgba(95, 211, 154, .1); border-color: rgba(95, 211, 154, .45); color: #b8f3d7; }
+  .banner.lose { background: rgba(255, 123, 123, .1); border-color: rgba(255, 123, 123, .45); color: #ffc4c4; }
+
+  .messages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 14px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scroll-behavior: smooth;
+  }
+  .messages::-webkit-scrollbar, pre::-webkit-scrollbar { width: 8px; height: 8px; }
+  .messages::-webkit-scrollbar-thumb, pre::-webkit-scrollbar-thumb { background: #2b364b; border-radius: 999px; }
+  .empty {
+    margin: auto;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.55;
+    padding: 24px;
+    max-width: 360px;
+  }
+
+  .msg { display: flex; flex-direction: column; gap: 4px; max-width: min(86%, 680px); }
+  .msg.player { align-self: flex-end; align-items: flex-end; }
+  .msg.npc { align-self: flex-start; align-items: flex-start; }
+  .msg.system, .msg.error { align-self: center; max-width: 94%; }
+  .msg-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .bubble {
+    padding: 9px 12px;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+    border: 1px solid transparent;
+  }
+  .msg.player .bubble { background: var(--user); border-color: #31476b; border-bottom-right-radius: 4px; }
+  .msg.npc .bubble { background: var(--npc); border-color: #2a354b; border-bottom-left-radius: 4px; }
+  .msg.system .bubble, .msg.error .bubble {
+    background: rgba(255, 255, 255, .03);
+    border-color: var(--border);
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+  }
+  .msg.error .bubble {
+    border-color: rgba(255, 123, 123, .4);
+    color: #ffc4c4;
+    background: rgba(255, 123, 123, .07);
+    text-align: left;
+  }
+
+  .tag {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, .03);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .tag.neutral { color: #c5ccda; }
+  .tag.nervous { color: #ffd28a; border-color: rgba(240, 179, 91, .35); background: rgba(240, 179, 91, .08); }
+  .tag.angry { color: #ffadad; border-color: rgba(255, 123, 123, .35); background: rgba(255, 123, 123, .08); }
+  .tag.cooperative { color: #a8ecc9; border-color: rgba(95, 211, 154, .35); background: rgba(95, 211, 154, .08); }
+  .tag.clue { color: #a9c8ff; border-color: rgba(110, 168, 254, .35); background: rgba(110, 168, 254, .08); }
+  .tag.offtopic { color: #ffd28a; border-color: rgba(240, 179, 91, .3); }
+
+  .grammar-note {
+    font-size: 11.5px;
+    color: #c7b07e;
+    background: rgba(240, 179, 91, .06);
+    border-left: 2px solid rgba(240, 179, 91, .5);
+    padding: 4px 8px;
+    border-radius: 0 6px 6px 0;
+    max-width: 100%;
+    line-height: 1.45;
+  }
+
+  .typing {
+    padding: 0 16px 8px;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .typing[hidden] { display: none; }
+  .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: inline-block;
+    animation: pulse 1s infinite ease-in-out;
+  }
+  .dot:nth-child(2) { animation-delay: .15s; }
+  .dot:nth-child(3) { animation-delay: .3s; }
+  @keyframes pulse {
+    0%, 80%, 100% { opacity: .25; transform: scale(.8); }
+    40% { opacity: 1; transform: scale(1); }
+  }
+
+  .composer {
+    display: flex;
+    gap: 8px;
+    padding: 10px 14px 6px;
+    border-top: 1px solid var(--border);
+    align-items: flex-end;
+    background: rgba(255, 255, 255, .015);
+  }
+  textarea {
+    flex: 1;
+    resize: none;
+    min-height: 40px;
+    max-height: 120px;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 11px;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.45;
+    caret-color: var(--accent);
+  }
+  textarea::placeholder { color: #6f7a8f; }
+  textarea:disabled { opacity: .6; }
+  .composer .btn { height: 40px; padding: 0 16px; }
+  .composer-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 16px 10px;
+    font-size: 11px;
+    color: var(--muted);
+    min-height: 22px;
+  }
+  .form-error { color: #ffadad; }
+
+  .raw-panel { display: flex; flex-direction: column; overflow: hidden; }
+  .raw-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(255, 255, 255, .015);
+  }
+  .raw-head h2 {
+    font-size: 12px;
+    margin: 0;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    font-weight: 600;
+  }
+  .raw-meta {
+    font-size: 11px;
+    color: var(--accent);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    white-space: nowrap;
+  }
+  .raw-panel details { border-bottom: 1px solid var(--border); min-height: 0; }
+  .raw-panel details[open] { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .raw-panel summary {
+    cursor: pointer;
+    padding: 9px 14px;
+    font-size: 12px;
+    color: var(--muted);
+    user-select: none;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .raw-panel summary::-webkit-details-marker { display: none; }
+  .raw-panel summary::after { content: "▾"; color: var(--muted); transition: transform .15s; }
+  .raw-panel details:not([open]) summary::after { transform: rotate(-90deg); }
+  .raw-panel pre {
+    margin: 0;
+    padding: 0 14px 14px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    font-size: 12px;
+    line-height: 1.55;
+    color: #cbd5e8;
+    overflow: auto;
+    white-space: pre;
+    tab-size: 2;
+  }
+  .raw-panel details[open] pre { flex: 1; min-height: 110px; }
+  .raw-panel details:not([open]) pre { display: none; }
+  .raw-foot { padding: 10px 14px; font-size: 11px; color: var(--muted); line-height: 1.5; }
+  .raw-foot code { color: #cbd5e8; }
+
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; }
+    .chat-panel { height: 74vh; min-height: 460px; }
+    .raw-panel { max-height: 62vh; }
+    .raw-panel details[open] pre { max-height: 34vh; }
+  }
+  @media (max-width: 560px) {
+    .app { padding: 10px 10px 12px; }
+    .stats { margin-left: 0; width: 100%; }
+    .msg { max-width: 94%; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div>
+      <h1>Томас-кузнец · локальный тест бэкенда</h1>
+      <p class="subtitle"><code>POST http://127.0.0.1:8787/api/turn</code> · контракт v1.0</p>
+    </div>
+    <button type="button" id="resetBtn" class="btn">Новый допрос</button>
+  </header>
+
+  <main class="layout">
+    <section class="panel chat-panel" aria-label="Диалог">
+      <div class="controls">
+        <label class="field" for="language">Язык
+          <select id="language">
+            <option value="English" selected>English</option>
+            <option value="Spanish">Spanish</option>
+            <option value="French">French</option>
+            <option value="Mandarin">Mandarin</option>
+            <option value="Kazakh">Kazakh</option>
+          </select>
+        </label>
+        <label class="field" for="level">Уровень
+          <select id="level">
+            <option value="A1">A1</option>
+            <option value="A2" selected>A2</option>
+            <option value="B1">B1</option>
+            <option value="B2">B2</option>
+            <option value="C1">C1</option>
+          </select>
+        </label>
+        <div class="stats" id="stats" aria-live="polite"></div>
+      </div>
+
+      <div id="endingBanner" class="banner" hidden role="status"></div>
+
+      <div class="messages" id="messages" aria-live="polite">
+        <div class="empty" id="emptyHint">Напишите первую реплику на выбранном языке. Enter — отправить, Shift+Enter — новая строка.</div>
+      </div>
+
+      <div class="typing" id="typing" hidden>
+        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        Томас печатает…
+      </div>
+
+      <form class="composer" id="composer" autocomplete="off">
+        <textarea id="messageInput" rows="1" maxlength="160" placeholder="Реплика игрока…" aria-label="Сообщение игрока"></textarea>
+        <button type="submit" id="sendBtn" class="btn primary">Отправить</button>
+      </form>
+      <div class="composer-meta">
+        <span id="charCount">0 / 160</span>
+        <span id="formError" class="form-error" role="alert"></span>
+      </div>
+    </section>
+
+    <aside class="panel raw-panel" aria-label="Сырой JSON">
+      <div class="raw-head">
+        <h2>Сырой JSON</h2>
+        <span class="raw-meta" id="rawMeta">—</span>
+      </div>
+      <details open>
+        <summary>Ответ сервера</summary>
+        <pre id="rawResponse">Пока нет ответов.</pre>
+      </details>
+      <details>
+        <summary>Тело запроса</summary>
+        <pre id="rawRequest">—</pre>
+      </details>
+      <div class="raw-foot">
+        Ответ и запрос показываются ровно в том виде, в каком их вернул/отправил сервер.
+        HTTP-статус — в шапке справа. Сервер запускается командой <code>node server.js</code> в папке <code>backend/</code>.
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // Формат запроса/ответа — строго по contract.json v1.0.
+  var API_URL = "http://127.0.0.1:8787/api/turn";
+  var HISTORY_LIMIT = 6;
+  var MAX_LEN = 160;
+  var REQUEST_TIMEOUT_MS = 20000;
+  var INITIAL_TRUST = 50;
+  var INITIAL_SUSPICION = 20;
+
+  var els = {
+    language: document.getElementById("language"),
+    level: document.getElementById("level"),
+    stats: document.getElementById("stats"),
+    banner: document.getElementById("endingBanner"),
+    messages: document.getElementById("messages"),
+    typing: document.getElementById("typing"),
+    form: document.getElementById("composer"),
+    input: document.getElementById("messageInput"),
+    sendBtn: document.getElementById("sendBtn"),
+    charCount: document.getElementById("charCount"),
+    formError: document.getElementById("formError"),
+    resetBtn: document.getElementById("resetBtn"),
+    rawMeta: document.getElementById("rawMeta"),
+    rawResponse: document.getElementById("rawResponse"),
+    rawRequest: document.getElementById("rawRequest")
+  };
+
+  var state = {
+    language: els.language.value,
+    level: els.level.value,
+    trust: INITIAL_TRUST,
+    suspicion: INITIAL_SUSPICION,
+    clue_flags: [],
+    weak_spots: [],
+    history: [], // [{role: "player"|"npc", text}] — последние 6 реплик
+    ending: "",
+    busy: false
+  };
+
+  function clamp(n, min, max) {
+    return Math.min(max, Math.max(min, n));
+  }
+
+  function toInt(value) {
+    var n = Number(value);
+    return Number.isFinite(n) ? Math.trunc(n) : 0;
+  }
+
+  function uniqueStrings(list) {
+    var seen = Object.create(null);
+    var out = [];
+    for (var i = 0; i < list.length; i += 1) {
+      var s = typeof list[i] === "string" ? list[i].trim() : "";
+      if (!s) continue;
+      var key = s.toLowerCase();
+      if (seen[key]) continue;
+      seen[key] = true;
+      out.push(s);
+    }
+    return out;
+  }
+
+  function charCount(str) {
+    return Array.from(str).length;
+  }
+
+  function nowLabel() {
+    try {
+      return new Date().toLocaleTimeString("ru-RU");
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function scrollToBottom() {
+    els.messages.scrollTop = els.messages.scrollHeight;
+  }
+
+  function setFormError(text) {
+    els.formError.textContent = text || "";
+  }
+
+  function updateCounter() {
+    var count = charCount(els.input.value);
+    els.charCount.textContent = count + " / " + MAX_LEN;
+    els.charCount.style.color = count > MAX_LEN ? "#ffadad" : "";
+  }
+
+  function autoGrow() {
+    els.input.style.height = "auto";
+    els.input.style.height = Math.min(els.input.scrollHeight, 120) + "px";
+  }
+
+  function renderStats() {
+    els.stats.replaceChildren();
+    var items = [
+      "trust " + state.trust,
+      "suspicion " + state.suspicion,
+      "улики: " + (state.clue_flags.length ? state.clue_flags.join(", ") : "—")
+    ];
+    if (state.weak_spots.length) {
+      items.push("слабые места: " + state.weak_spots.join(", "));
+    }
+    items.forEach(function (text) {
+      var chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = text;
+      els.stats.appendChild(chip);
+    });
+  }
+
+  function syncControls() {
+    var busy = state.busy;
+    var ended = Boolean(state.ending);
+    els.input.disabled = busy || ended;
+    els.sendBtn.disabled = busy || ended;
+    els.language.disabled = ended;
+    els.level.disabled = ended;
+    els.typing.hidden = !busy;
+  }
+
+  /**
+   * meta: массив строк или { text, cls }.
+   */
+  function addMessage(options) {
+    var hint = document.getElementById("emptyHint");
+    if (hint) hint.remove();
+
+    var wrap = document.createElement("div");
+    wrap.className = "msg " + options.role;
+
+    if (options.meta && options.meta.length) {
+      var metaEl = document.createElement("div");
+      metaEl.className = "msg-meta";
+      options.meta.forEach(function (item) {
+        if (typeof item === "string") {
+          var plain = document.createElement("span");
+          plain.textContent = item;
+          metaEl.appendChild(plain);
+        } else {
+          var tag = document.createElement("span");
+          tag.className = "tag " + (item.cls || "");
+          tag.textContent = item.text;
+          metaEl.appendChild(tag);
+        }
+      });
+      wrap.appendChild(metaEl);
+    }
+
+    var bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = options.text;
+    wrap.appendChild(bubble);
+
+    if (options.grammarNote) {
+      var note = document.createElement("div");
+      note.className = "grammar-note";
+      note.textContent = "Заметка: " + options.grammarNote;
+      wrap.appendChild(note);
+    }
+
+    els.messages.appendChild(wrap);
+    scrollToBottom();
+    return wrap;
+  }
+
+  function showRaw(responseValue, rawFallbackText, payload, status, source) {
+    var time = nowLabel();
+    if (status === null) {
+      els.rawMeta.textContent = (source || "ошибка сети") + (time ? " · " + time : "");
+    } else {
+      els.rawMeta.textContent = "HTTP " + status + (source ? " · " + source : "") + (time ? " · " + time : "");
+    }
+
+    if (typeof responseValue === "string") {
+      els.rawResponse.textContent = responseValue || "(пустой ответ)";
+    } else if (responseValue !== undefined && responseValue !== null) {
+      els.rawResponse.textContent = JSON.stringify(responseValue, null, 2);
+    } else {
+      els.rawResponse.textContent = rawFallbackText || "(пустой ответ)";
+    }
+    els.rawRequest.textContent = JSON.stringify(payload, null, 2);
+  }
+
+  function appendNpcMessage(res, trustDelta, suspDelta, newlyOpened) {
+    var emotion = typeof res.emotion === "string" ? res.emotion : "neutral";
+    var meta = ["Томас", { text: emotion, cls: emotion }];
+    if (res.off_topic) meta.push({ text: "офтоп", cls: "offtopic" });
+    if (trustDelta !== 0) meta.push("trust " + (trustDelta > 0 ? "+" : "") + trustDelta);
+    if (suspDelta !== 0) meta.push("suspicion " + (suspDelta > 0 ? "+" : "") + suspDelta);
+    newlyOpened.forEach(function (flag) {
+      meta.push({ text: "+ " + flag, cls: "clue" });
+    });
+    var note = typeof res.grammar_note === "string" ? res.grammar_note.trim() : "";
+    addMessage({ role: "npc", text: res.npc_text, meta: meta, grammarNote: note });
+  }
+
+  function applyTurnResponse(res, playerText) {
+    var trustDelta = clamp(toInt(res.trust_delta), -10, 10);
+    var suspDelta = clamp(toInt(res.suspicion_delta), -10, 10);
+
+    state.trust = clamp(state.trust + trustDelta, 0, 100);
+    state.suspicion = clamp(state.suspicion + suspDelta, 0, 100);
+
+    var prevFlags = state.clue_flags.slice();
+    var returnedFlags = Array.isArray(res.clue_flags)
+      ? res.clue_flags.filter(function (f) { return typeof f === "string"; })
+      : [];
+    var newlyOpened = uniqueStrings(returnedFlags).filter(function (f) {
+      return prevFlags.indexOf(f) === -1;
+    });
+    state.clue_flags = uniqueStrings(prevFlags.concat(returnedFlags));
+
+    var returnedWeak = Array.isArray(res.weak_spots)
+      ? res.weak_spots.filter(function (s) { return typeof s === "string"; })
+      : [];
+    state.weak_spots = uniqueStrings(state.weak_spots.concat(returnedWeak));
+
+    state.history.push({ role: "player", text: playerText });
+    state.history.push({ role: "npc", text: res.npc_text });
+    state.history = state.history.slice(-HISTORY_LIMIT);
+
+    appendNpcMessage(res, trustDelta, suspDelta, newlyOpened);
+    renderStats();
+
+    // Финал считает сервер (Этап 3: solved_true / solved_false_suspect / wrong_arrest / walkout;
+    // legacy-совместимость: win / lose).
+    var ENDING_TEXT = {
+      solved_true: "Победа: дело раскрыто — ключ взял подмастерье Марк (solved_true). Нажмите «Новый допрос», чтобы начать заново.",
+      win: "Победа: алиби Томаса сломано (win). Нажмите «Новый допрос», чтобы начать заново.",
+      solved_false_suspect: "Провал: вы поверили в ложный след или обвинили Томаса без улик (solved_false_suspect). Нажмите «Новый допрос», чтобы начать заново.",
+      wrong_arrest: "Провал: Томас ложно признался под давлением (wrong_arrest). Нажмите «Новый допрос», чтобы начать заново.",
+      walkout: "Провал: Томас прекратил допрос (walkout). Нажмите «Новый допрос», чтобы начать заново.",
+      lose: "Провал: подозрение достигло 80 (lose). Нажмите «Новый допрос», чтобы начать заново."
+    };
+    var ending = typeof res.ending === "string" ? res.ending : "";
+    if (!ending) {
+      // Резерв для старого бэкенда, который ещё не присылает новые финалы.
+      if (state.clue_flags.indexOf("alibi_broken") !== -1) ending = "win";
+      else if (state.suspicion >= 80) ending = "lose";
+    }
+
+    if (ending) {
+      state.ending = ending;
+      els.banner.hidden = false;
+      els.banner.className = "banner " + (ending === "win" || ending === "solved_true" ? "win" : "lose");
+      els.banner.textContent = ENDING_TEXT[ending] || ("Игра завершена: " + ending + ". Нажмите «Новый допрос», чтобы начать заново.");
+      syncControls();
+    }
+  }
+
+  async function sendTurn() {
+    if (state.busy || state.ending) return;
+
+    var playerText = els.input.value.trim();
+    var len = charCount(playerText);
+    if (!playerText) {
+      els.input.focus();
+      return;
+    }
+    if (len > MAX_LEN) {
+      setFormError("Слишком длинная реплика: " + len + " / " + MAX_LEN + " символов");
+      return;
+    }
+    setFormError("");
+
+    state.language = els.language.value;
+    state.level = els.level.value;
+
+    // Ровно turn_request из contract.json.
+    var payload = {
+      player_text: playerText,
+      language: state.language,
+      level: state.level,
+      trust: state.trust,
+      suspicion: state.suspicion,
+      clue_flags: state.clue_flags.slice(),
+      weak_spots: state.weak_spots.slice(),
+      recent_history: state.history.slice(-HISTORY_LIMIT).map(function (item) {
+        return { role: item.role, text: item.text };
+      })
+    };
+
+    state.busy = true;
+    syncControls();
+    addMessage({ role: "player", text: playerText, meta: ["Вы"] });
+
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS);
+
+    try {
+      var resp = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+
+      var rawText = await resp.text();
+      var data = null;
+      try {
+        data = JSON.parse(rawText);
+      } catch (parseErr) {
+        data = null;
+      }
+      var source = resp.headers.get("X-Turn-Source") || "";
+
+      if (!resp.ok) {
+        showRaw(data !== null ? data : rawText, rawText, payload, resp.status, source);
+        var detail = data && typeof data.error === "string"
+          ? data.error + (data.field ? " (" + data.field + ")" : "")
+          : ("HTTP " + resp.status);
+        addMessage({ role: "error", text: "Сервер вернул ошибку " + resp.status + ": " + detail });
+        return;
+      }
+
+      showRaw(data !== null ? data : rawText, rawText, payload, resp.status, source);
+
+      if (!data || typeof data !== "object" || typeof data.npc_text !== "string") {
+        addMessage({ role: "error", text: "Ответ сервера не похож на turn_response: нет строкового npc_text. Смотрите сырой JSON справа." });
+        return;
+      }
+
+      applyTurnResponse(data, playerText);
+      els.input.value = "";
+      autoGrow();
+      updateCounter();
+    } catch (err) {
+      var aborted = err && err.name === "AbortError";
+      var errDetail = aborted
+        ? "таймаут клиента (" + Math.round(REQUEST_TIMEOUT_MS / 1000) + " с)"
+        : (err && err.message ? err.message : String(err));
+      showRaw({ error: errDetail, url: API_URL }, null, payload, null, aborted ? "таймаут" : "ошибка сети");
+      addMessage({
+        role: "error",
+        text: "Не удалось получить ответ от " + API_URL + ": " + errDetail +
+          ". Проверьте, что сервер запущен: node server.js в папке backend."
+      });
+    } finally {
+      clearTimeout(timer);
+      state.busy = false;
+      syncControls();
+      if (!state.ending) els.input.focus();
+    }
+  }
+
+  function resetDialogue() {
+    state.language = els.language.value;
+    state.level = els.level.value;
+    state.trust = INITIAL_TRUST;
+    state.suspicion = INITIAL_SUSPICION;
+    state.clue_flags = [];
+    state.weak_spots = [];
+    state.history = [];
+    state.ending = "";
+    state.busy = false;
+
+    els.messages.replaceChildren();
+    var hint = document.createElement("div");
+    hint.className = "empty";
+    hint.id = "emptyHint";
+    hint.textContent = "Напишите первую реплику на выбранном языке. Enter — отправить, Shift+Enter — новая строка.";
+    els.messages.appendChild(hint);
+
+    els.banner.hidden = true;
+    els.banner.className = "banner";
+    els.banner.textContent = "";
+
+    els.rawMeta.textContent = "—";
+    els.rawResponse.textContent = "Пока нет ответов.";
+    els.rawRequest.textContent = "—";
+
+    els.input.value = "";
+    setFormError("");
+    autoGrow();
+    updateCounter();
+    renderStats();
+    syncControls();
+    els.input.focus();
+  }
+
+  els.form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    sendTurn();
+  });
+
+  els.input.addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+      event.preventDefault();
+      if (!state.busy && !state.ending) {
+        if (typeof els.form.requestSubmit === "function") els.form.requestSubmit();
+        else sendTurn();
+      }
+    }
+  });
+
+  els.input.addEventListener("input", function () {
+    setFormError("");
+    updateCounter();
+    autoGrow();
+  });
+
+  els.language.addEventListener("change", function () {
+    if (!state.busy) state.language = els.language.value;
+  });
+
+  els.level.addEventListener("change", function () {
+    if (!state.busy) state.level = els.level.value;
+  });
+
+  els.resetBtn.addEventListener("click", resetDialogue);
+
+  resetDialogue();
+})();
+</script>
+</body>
+</html>

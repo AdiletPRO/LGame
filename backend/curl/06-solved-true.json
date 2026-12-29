@@ -1,0 +1,15 @@
+{
+  "player_text": "It was Mark! He took the key!",
+  "language": "English",
+  "level": "B1",
+  "trust": 55,
+  "suspicion": 30,
+  "clue_flags": ["key_on_workbench", "apprentice_visit", "button_found"],
+  "weak_spots": ["past_tense"],
+  "recent_history": [
+    { "role": "player", "text": "Did your apprentice Mark come to the forge that evening?" },
+    { "role": "npc", "text": "My apprentice Mark came by the forge that evening." },
+    { "role": "player", "text": "Did you find a button near the door?" },
+    { "role": "npc", "text": "A button? Yes, Mark's coat is missing one." }
+  ]
+}
