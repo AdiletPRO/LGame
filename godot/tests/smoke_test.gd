@@ -20,6 +20,7 @@ func _check(condition: bool, message: String) -> void:
 
 
 func _run() -> void:
+	ApiClient.USE_MOCK = true ## тест ниже гоняет офлайн-мок, продовый дефолт — живой сервер
 	_check(not GameState.start_game("Klingon", "A1"), "start_game отклоняет язык вне contract.json")
 
 	_check(GameState.start_game("Spanish", "B1"), "start_game Spanish/B1")
@@ -55,6 +56,20 @@ func _run() -> void:
 		"clue_flags": [], "weak_spots": [], "grammar_note": "", "off_topic": false, "ending": "",
 	})
 	_check(GameState.suspicion == 80 and GameState.phase == GameState.Phase.LOSE, "suspicion >= 80 -> lose")
+
+	# Живые флаги/концовки бэкенда (кейс кузнеца).
+	GameState.start_game("English", "A2")
+	GameState.apply_response("q", {
+		"npc_text": "x", "emotion": "nervous", "trust_delta": 5, "suspicion_delta": 0,
+		"clue_flags": ["key_on_workbench"], "weak_spots": [], "grammar_note": "", "off_topic": false, "ending": "solved_true",
+	})
+	_check("key_on_workbench" in GameState.clue_flags and GameState.phase == GameState.Phase.WIN and GameState.last_ending == "solved_true", "solved_true -> win, флаг кузнеца принят")
+	GameState.start_game("English", "A2")
+	GameState.apply_response("q", {
+		"npc_text": "x", "emotion": "angry", "trust_delta": 0, "suspicion_delta": 0,
+		"clue_flags": [], "weak_spots": [], "grammar_note": "", "off_topic": false, "ending": "wrong_arrest",
+	})
+	_check(GameState.phase == GameState.Phase.LOSE and GameState.last_ending == "wrong_arrest", "wrong_arrest -> lose")
 
 	# Полный mock-цикл до победы.
 	_check(GameState.start_game("English", "A1"), "start_game English/A1 для mock-цикла")

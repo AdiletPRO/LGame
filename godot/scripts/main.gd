@@ -31,6 +31,10 @@ extends Control
 var _pending_player_text: String = ""
 
 const _CLUE_DESCRIPTIONS: Dictionary = {
+	"key_on_workbench": "Ключ лежал на верстаке, потом пропал",
+	"apprentice_visit": "Подмастерье Марк заходил в кузницу тем вечером",
+	"debt_motive": "У Марка долги — ключ открывал сейф Томаса",
+	"button_found": "Пуговица Марка найдена у двери кузницы",
 	"saw_lantern": "Видел фонарь у крыльца в 21:00",
 	"alibi_broken": "Алиби разрушено: NPC не был внутри",
 }
@@ -185,10 +189,24 @@ func _refresh() -> void:
 		GameState.Phase.WIN:
 			_end_overlay.visible = true
 			_end_title.text = "Дело раскрыто"
-			_end_text.text = "Флаг alibi_broken получен: NPC сознался. Отличная работа на выбранном языке."
+			if GameState.last_ending == "solved_true":
+				_end_text.text = "Вы назвали Марка при наличии улик. Томас признался: ключ взял подмастерье из-за долгов."
+			else:
+				_end_text.text = "Флаг alibi_broken получен: NPC сознался. Отличная работа на выбранном языке."
 		GameState.Phase.LOSE:
 			_end_overlay.visible = true
-			_end_title.text = "Допрос провален"
-			_end_text.text = "Подозрение достигло 80: NPC замкнулся и отказался говорить."
+			match GameState.last_ending:
+				"solved_false_suspect":
+					_end_title.text = "Ложный след"
+					_end_text.text = "Вы поверили в незнакомца или обвинили Томаса без улик. Дело не раскрыто."
+				"wrong_arrest":
+					_end_title.text = "Неверный арест"
+					_end_text.text = "Под давлением Томас ложно признался, но настоящий вор Марк ушёл. Допрос провален."
+				"walkout":
+					_end_title.text = "Допрос сорван"
+					_end_text.text = "Подозрение достигло 80: Томас прекратил допрос и выставил вас из кузницы."
+				_:
+					_end_title.text = "Допрос провален"
+					_end_text.text = "Подозрение достигло 80: NPC замкнулся и отказался говорить."
 		_:
 			_end_overlay.visible = false

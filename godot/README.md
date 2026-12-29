@@ -47,14 +47,14 @@ Main (Control, scripts/main.gd)
 - `build_request()` собирает ровно `turn_request` из контракта; `apply_response()` применяет `trust_delta/suspicion_delta` с clamp ±10 за ход и clamp шкал 0..100.
 - `clue_flags` и `weak_spots` мержятся без дублей, мусорные флаги вне списка контракта отбрасываются.
 - `recent_history` — строго последние 6 реплик `{role, text}` (пары player→npc), старые срезаются.
-- Концовки: `alibi_broken` в `clue_flags` → WIN, иначе `suspicion >= 80` → LOSE; серверный `ending` — подсказка, локальная проверка обязательна и здесь есть.
+- Концовки: серверные `solved_true` → WIN; `solved_false_suspect`/`wrong_arrest`/`walkout` → LOSE (сырое значение лежит в `last_ending`, по нему `main.gd` показывает разные тексты); локально также `alibi_broken` → WIN и `suspicion >= 80` → LOSE. Флаги живого кейса: `key_on_workbench`, `apprentice_visit`, `debt_motive`, `button_found` (legacy `saw_lantern`/`alibi_broken` клиент принимает для мока).
 - Сигналы: `state_changed`, `game_over(ending)`.
 
 ## Сеть и мок: Autoload ApiClient (`scripts/ApiClient.gd`)
 
-- `USE_MOCK = true` → читает `res://data/mock.json`, кейс по номеру хода (из `recent_history`), задержка 0.6 c имитирует сеть.
+- Живой транспорт — дословная копия пакета партнёра `scripts/api_client.gd` (`TurnApiClient extends HTTPRequest`, `send_turn(player_text, state)`, сигналы `turn_received`/`request_failed`; таймаут поднят с 20 до 35 c — сервер с фолбэком двух LLM-моделей отвечает до ~25 c). Автолоад-обёртка переводит его сигналы в наши (`turn_failed`, `busy_changed`) и выставляет `api_url` на боевой `https://lgame-ai-proxy.simajbar65.workers.dev/api/turn`. Ответ применяет только `GameState.apply_response()` — `apply_turn_to_state()` партнёра не вызываем, иначе дельты применятся дважды.
+- `USE_MOCK = false` (дефолт) → живой сервер (ответ LLM ~2–10 c, кнопка всё это время заблокирована). `USE_MOCK = true` → читает `res://data/mock.json`, кейс по номеру хода, задержка 0.6 c имитирует сеть. Флаг — переменная автолоада, тест ставит его сам.
 - Пока идёт запрос: `busy_changed(true)` → `main.gd` блокирует `SendButton` («Ждём ответ…») и `PlayerInput.editable=false`; повторный `send_turn` при busy игнорируется.
-- `USE_MOCK = false` → `HTTPRequest POST` на `API_URL` (по умолчанию `http://127.0.0.1:8000/api/turn`, поправляет бэкендер), таймаут 15 c, `Content-Type: application/json`, тело — `JSON.stringify(request)`.
 - Ошибки (нет сети, HTTP ≠ 2xx, не-JSON, нет `npc_text`) → сигнал `turn_failed(message)`; текст вопроса в поле ввода сохраняется.
 
 ## Mock (`data/mock.json`): 4 кейса по порядку ходов
@@ -70,11 +70,11 @@ Main (Control, scripts/main.gd)
 
 - Экспорта в Web нет, тяжёлых плагинов нет — только встроенные узлы Godot 4.
 - Фон диалога — цветные заглушки вместо арта; портрет NPC уже живой 3D (SubViewport в `NpcPortrait`, поза по `emotion`); параллакс-фон на месте.
-- Реальный бэкенд подключается правкой двух констант в `ApiClient.gd` (`USE_MOCK`, `API_URL`); `main.gd`/`GameState.gd` при этом не меняются.
+- Бэкенд подключён: живой `POST /api/turn` партнёра (кейс кузнеца, 4 концовки) — см. раздел выше. `main.gd` ходит в наш `GameState.build_request()` → `ApiClient.send_turn(request)`; партнёрский `state`-dict из егоREADME у нас не используется, состояние хранит `GameState`.
 
 ## 3D-база (ветка feat/godot-3d): модель детектива и карта деревни
 
-Главная сцена диалога (`Main.tscn`) не тронута. 3D — отдельная игровая сцена `scenes/world/World.tscn`
+Главная сцена игры — `scenes/world/World.tscn` (3D-мир); диалог `Main.tscn` открывается из мира по E у NPC.
 (F6 в редакторе, либо `godot --path . res://scenes/world/World.tscn`):
 
 - **Модель детектива** — `scenes/character/Detective.tscn` + `scripts/character/detective_model.gd`:

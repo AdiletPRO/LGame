@@ -8,7 +8,9 @@ signal game_over(ending: String) ## "win" | "lose"
 const LANGUAGES: Array[String] = ["English", "Spanish", "French", "Mandarin", "Kazakh"]
 const LEVELS: Array[String] = ["A1", "A2", "B1"]
 const EMOTIONS: Array[String] = ["neutral", "nervous", "angry", "cooperative"]
-const CLUE_FLAGS: Array[String] = ["saw_lantern", "alibi_broken"]
+## Живой сервер (кейс кузнеца): первые четыре. Последние две — legacy
+## мок-кейса про фонарь: сервер их тоже принимает/отдаёт для совместимости.
+const CLUE_FLAGS: Array[String] = ["key_on_workbench", "apprentice_visit", "debt_motive", "button_found", "saw_lantern", "alibi_broken"]
 
 const HISTORY_LIMIT: int = 6 ## recent_history: строго последние 4-6 реплик
 const MAX_DELTA: int = 10
@@ -29,6 +31,7 @@ var weak_spots: Array[String] = []
 var recent_history: Array[Dictionary] = [] ## [{role: "player"|"npc", text: String}]
 var last_grammar_note: String = ""
 var last_off_topic: bool = false
+var last_ending: String = "" ## сырой ending сервера: solved_true / solved_false_suspect / wrong_arrest / walkout ("" — игра идёт)
 ## Позиция игрока в 3D-мире: диалог (Main) и деревня (World) — разные сцены,
 ## Autoload живёт между ними, позиция сохраняется при уходе в допрос.
 var world_return_position: Vector3 = Vector3(-10, 0.1, 12)
@@ -52,6 +55,7 @@ func start_game(p_language: String, p_level: String) -> bool:
 	recent_history.clear()
 	last_grammar_note = ""
 	last_off_topic = false
+	last_ending = ""
 	phase = Phase.PLAYING
 	state_changed.emit()
 	return true
@@ -66,6 +70,7 @@ func reset() -> void:
 	recent_history.clear()
 	last_grammar_note = ""
 	last_off_topic = false
+	last_ending = ""
 	state_changed.emit()
 
 
@@ -107,11 +112,13 @@ func apply_response(player_text: String, response: Dictionary) -> String:
 
 
 func _check_ending(response: Dictionary) -> String:
-	# Победа в приоритете: alibi_broken в этом ходу закрывает дело.
-	if "alibi_broken" in clue_flags or str(response.get("ending", "")) == "win":
+	last_ending = str(response.get("ending", ""))
+	# Победа в приоритете (как на сервере): solved_true / legacy win / alibi_broken.
+	if last_ending == "solved_true" or last_ending == "win" or "alibi_broken" in clue_flags:
 		phase = Phase.WIN
 		return "win"
-	if suspicion >= LOSE_SUSPICION or str(response.get("ending", "")) == "lose":
+	# Прочие финалы сервера — провал: неверный подозреваемый, ложный арест, уход.
+	if last_ending in ["solved_false_suspect", "wrong_arrest", "walkout", "lose"] or suspicion >= LOSE_SUSPICION:
 		phase = Phase.LOSE
 		return "lose"
 	return ""

@@ -1,25 +1,71 @@
 {
-  "version": "1.0",
-  "languages": ["English", "Spanish", "French", "Mandarin", "Kazakh"],
-  "levels": ["A1", "A2", "B1"],
-  "emotions": ["neutral", "nervous", "angry", "cooperative"],
-  "clue_flags": ["saw_lantern", "alibi_broken"],
+  "version": "1.1",
+  "languages": [
+    "English",
+    "Spanish",
+    "French",
+    "Mandarin",
+    "Kazakh"
+  ],
+  "levels": [
+    "A1",
+    "A2",
+    "B1"
+  ],
+  "emotions": [
+    "neutral",
+    "nervous",
+    "angry",
+    "cooperative"
+  ],
+  "clue_flags": [
+    "key_on_workbench",
+    "apprentice_visit",
+    "debt_motive",
+    "button_found"
+  ],
+  "clue_flags_legacy_mock": [
+    "saw_lantern",
+    "alibi_broken"
+  ],
   "scales": {
-    "trust": {"min": 0, "max": 100, "initial": 50},
-    "suspicion": {"min": 0, "max": 100, "initial": 20},
-    "delta_clamp": [-10, 10]
+    "trust": {
+      "min": 0,
+      "max": 100,
+      "initial": 50
+    },
+    "suspicion": {
+      "min": 0,
+      "max": 100,
+      "initial": 20
+    },
+    "delta_clamp": [
+      -10,
+      10
+    ]
   },
-  "input": {"max_length": 160},
+  "input": {
+    "max_length": 160
+  },
   "history": {
     "recent_history_limit": 6,
     "note": "Строго последние 4-6 реплик в хронологическом порядке, элементы: {role: \"player\"|\"npc\", text: string}"
   },
   "endings": {
-    "win": {"clue_flag": "alibi_broken"},
-    "lose": {"suspicion_gte": 80}
+    "solved_true": "игрок назвал Марка при наличии улик (apprentice_visit + button_found или debt_motive)",
+    "solved_false_suspect": "игрок поверил в ложного незнакомца или обвинил Томаса без улик",
+    "wrong_arrest": "suspicion >= 65 и игрок требует ареста Томаса",
+    "walkout": "suspicion >= 80 — Томас прекращает допрос",
+    "legacy_mock": {
+      "win": "alibi_broken (офлайн mock)",
+      "lose": "suspicion >= 80 (офлайн mock)"
+    }
   },
   "endpoints": {
-    "turn": {"method": "POST", "path": "/api/turn"}
+    "turn": {
+      "method": "POST",
+      "path": "/api/turn"
+    }
   },
   "turn_request": {
     "player_text": "string 1..160, непустой после strip",
@@ -40,7 +86,7 @@
     "grammar_note": "string, заметка по речи за этот ход; \"\" если ошибок нет",
     "weak_spots": "string[] актуальный список слабых мест, клиент мержит без дублей",
     "off_topic": "bool, реплика не по делу",
-    "ending": "string \"\" | \"win\" | \"lose\"; подсказка сервера, клиент дополнительно проверяет локально: alibi_broken -> win, suspicion >= 80 -> lose"
+    "ending": "string \"\" | solved_true | solved_false_suspect | wrong_arrest | walkout (+ legacy win/lose в mock); сервер считает концовку сам, клиент дополнительно проверяет локально: solved_true/alibi_broken -> win, suspicion >= 80 -> lose"
   },
   "mock": {
     "path": "godot/data/mock.json",
