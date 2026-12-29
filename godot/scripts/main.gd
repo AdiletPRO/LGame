@@ -59,6 +59,14 @@ func _ready() -> void:
 	ApiClient.busy_changed.connect(_on_busy_changed)
 	GameState.state_changed.connect(_refresh)
 
+	var top_bar: Node = get_node_or_null("UI/RootVBox/GamePanel/TopBar")
+	if top_bar:
+		var village_button: Button = Button.new()
+		village_button.name = "VillageButton"
+		village_button.text = "← В деревню"
+		village_button.pressed.connect(_go_to_village)
+		top_bar.add_child(village_button)
+
 	_apply_emotion("neutral")
 	_refresh()
 
@@ -132,6 +140,16 @@ func _on_busy_changed(busy: bool) -> void:
 
 func _on_input_changed(text: String) -> void:
 	_char_count.text = "%d/%d" % [text.length(), GameState.MAX_INPUT_LENGTH]
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		_go_to_village()
+
+
+func _go_to_village() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().change_scene_to_file("res://scenes/world/World.tscn")
 
 
 func _apply_emotion(emotion: String) -> void:

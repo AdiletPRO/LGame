@@ -46,6 +46,8 @@ func _run() -> void:
 	_check(model.get("shoulder_left") != null and model.get("shoulder_right") != null, "пивоты рук назначены (A-pose)")
 	_check(model.get_node_or_null(NodePath("Fedora")) == null, "Fedora внутри Head, не в корне модели")
 
+	_check(str(ProjectSettings.get_setting("application/run/main_scene")) == "res://scenes/world/World.tscn", "главная сцена игры — World (3D-мир)")
+
 	var start_pos: Vector3 = detective.global_position
 	Input.action_press("move_forward")
 	await get_tree().create_timer(0.6).timeout
@@ -68,6 +70,7 @@ func _run() -> void:
 	await get_tree().create_timer(0.8).timeout
 	var portrait: Node = dialogue.get_node("%NpcPortrait")
 	_check(_has_path(portrait, "PortraitViewportContainer/PortraitViewport/NpcModel"), "диалог: 3D-портрет собран")
+	_check(_has_path(dialogue, "UI/RootVBox/GamePanel/TopBar/VillageButton"), "диалог: есть кнопка «В деревню»")
 	dialogue.call("_apply_emotion", "angry")
 	_check(str(portrait.call("get_emotion")) == "angry", "диалог: set_emotion(angry) применён")
 	await get_tree().create_timer(0.8).timeout

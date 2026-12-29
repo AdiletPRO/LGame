@@ -53,6 +53,9 @@ func _ready() -> void:
 		_model.call("build")
 	if is_player:
 		add_to_group("player")
+		# После возвращения из диалога оказываемся там же, где ушли в допрос.
+		global_position = GameState.world_return_position
+		rotation.y = GameState.world_return_yaw
 	# CameraRig в World.tscn идёт после Detective в дереве: его _ready ещё не
 	# отработал и в группу он не встал. Берём соседний узел по пути, с фолбэком ниже.
 	if get_parent():

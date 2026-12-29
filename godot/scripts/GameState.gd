@@ -29,6 +29,10 @@ var weak_spots: Array[String] = []
 var recent_history: Array[Dictionary] = [] ## [{role: "player"|"npc", text: String}]
 var last_grammar_note: String = ""
 var last_off_topic: bool = false
+## Позиция игрока в 3D-мире: диалог (Main) и деревня (World) — разные сцены,
+## Autoload живёт между ними, позиция сохраняется при уходе в допрос.
+var world_return_position: Vector3 = Vector3(-10, 0.1, 12)
+var world_return_yaw: float = -PI * 0.5
 
 
 func is_playing() -> bool:

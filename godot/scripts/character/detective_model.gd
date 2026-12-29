@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 ## Лоу-поли детектив с референс-листа (A-pose), собран из примитивов Godot.
 ## Мельчёнки/пивоты: Hips, ShoulderL/ShoulderR, Head — на них вешается анимация.
@@ -31,6 +32,11 @@ func build() -> void:
 	if _built:
 		return
 	_built = true
+	# @tool: в редакторе дети могли сохраниться в сцену — пересобираем с нуля.
+	for child: Node in get_children():
+		remove_child(child)
+		child.free()
+	_mats.clear()
 
 	var coat: Material = _mat("coat", coat_color)
 	var coat_dark: Material = _mat("coat_dark", coat_color.darkened(0.13))

@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 ## Процедурная лоу-поли деревня с референс-карты: участок полиции, магазин,
 ## дома, усадьба на холме, амбар, река с мостом, место преступления у леса.
@@ -9,6 +10,10 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	# @tool: в редакторе дети могли сохраниться в сцену — не дублируем при пересборке.
+	for child: Node in get_children():
+		remove_child(child)
+		child.free()
 	_rng.seed = 12345
 	_build_map()
 
