@@ -1,0 +1,10 @@
+{
+  "player_text": "Who took the key? Do you know who did it?",
+  "language": "English",
+  "level": "B1",
+  "trust": 40,
+  "suspicion": 60,
+  "clue_flags": [],
+  "weak_spots": [],
+  "recent_history": []
+}

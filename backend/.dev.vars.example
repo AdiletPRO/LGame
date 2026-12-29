@@ -1,0 +1,10 @@
+# Скопируйте в backend/.dev.vars (файл в .gitignore) для локального `npx wrangler dev`.
+# В продакшене: npx wrangler secret put LLM_API_KEY (и LLM_PROVIDER=gemini в [vars] wrangler.toml или тоже секретом).
+LLM_PROVIDER=gemini
+LLM_API_KEY=AIza-your-gemini-key-here
+# GEMINI_API_KEY=AIza-your-gemini-key-here
+# Основная и запасная модели Gemini (актуальные стабильные ID, декабрь 2026):
+GEMINI_MODEL=gemini-3.6-flash
+GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite
+# GEMINI_THINKING_BUDGET=0
+# CORS_ORIGIN=*

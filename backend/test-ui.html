@@ -386,6 +386,8 @@
             <option value="A1">A1</option>
             <option value="A2" selected>A2</option>
             <option value="B1">B1</option>
+            <option value="B2">B2</option>
+            <option value="C1">C1</option>
           </select>
         </label>
         <div class="stats" id="stats" aria-live="polite"></div>
@@ -661,19 +663,28 @@
     appendNpcMessage(res, trustDelta, suspDelta, newlyOpened);
     renderStats();
 
-    // Клиент дополнительно проверяет условие финала локально (contract.json: endings).
-    var ending = "";
-    if (state.clue_flags.indexOf("alibi_broken") !== -1) ending = "win";
-    else if (state.suspicion >= 80) ending = "lose";
-    else if (res.ending === "win" || res.ending === "lose") ending = res.ending;
+    // Финал считает сервер (Этап 3: solved_true / solved_false_suspect / wrong_arrest / walkout;
+    // legacy-совместимость: win / lose).
+    var ENDING_TEXT = {
+      solved_true: "Победа: дело раскрыто — ключ взял подмастерье Марк (solved_true). Нажмите «Новый допрос», чтобы начать заново.",
+      win: "Победа: алиби Томаса сломано (win). Нажмите «Новый допрос», чтобы начать заново.",
+      solved_false_suspect: "Провал: вы поверили в ложный след или обвинили Томаса без улик (solved_false_suspect). Нажмите «Новый допрос», чтобы начать заново.",
+      wrong_arrest: "Провал: Томас ложно признался под давлением (wrong_arrest). Нажмите «Новый допрос», чтобы начать заново.",
+      walkout: "Провал: Томас прекратил допрос (walkout). Нажмите «Новый допрос», чтобы начать заново.",
+      lose: "Провал: подозрение достигло 80 (lose). Нажмите «Новый допрос», чтобы начать заново."
+    };
+    var ending = typeof res.ending === "string" ? res.ending : "";
+    if (!ending) {
+      // Резерв для старого бэкенда, который ещё не присылает новые финалы.
+      if (state.clue_flags.indexOf("alibi_broken") !== -1) ending = "win";
+      else if (state.suspicion >= 80) ending = "lose";
+    }
 
     if (ending) {
       state.ending = ending;
       els.banner.hidden = false;
-      els.banner.className = "banner " + ending;
-      els.banner.textContent = ending === "win"
-        ? "Победа: алиби Томаса сломано (alibi_broken). Нажмите «Новый допрос», чтобы начать заново."
-        : "Провал: подозрение достигло 80. Нажмите «Новый допрос», чтобы начать заново.";
+      els.banner.className = "banner " + (ending === "win" || ending === "solved_true" ? "win" : "lose");
+      els.banner.textContent = ENDING_TEXT[ending] || ("Игра завершена: " + ending + ". Нажмите «Новый допрос», чтобы начать заново.");
       syncControls();
     }
   }

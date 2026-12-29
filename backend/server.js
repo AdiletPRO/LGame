@@ -1,12 +1,60 @@
-// Минимальный Node-сервер без зависимостей (Node 18.17+): POST /api/turn, OPTIONS, GET /healthz.
+// Минимальный Node-сервер без зависимостей (Node 18.20+): POST /api/turn, OPTIONS, GET /healthz.
 // Запуск: node server.js  (или npm start из папки backend/)
 
 import http from "node:http";
-import { pathToFileURL } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { handleTurn, corsHeaders, errorResult, healthResult } from "./src/handler.js";
-import { isStubMode } from "./src/llm.js";
+import { getLLMInfo } from "./src/llm.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
+
+/**
+ * Минимальный загрузчик backend/.env без зависимостей.
+ * Не перезаписывает переменные, уже заданные в окружении (shell / --env-file).
+ * Поддерживает комментарии, export KEY=..., кавычки и inline-комментарии.
+ */
+export function loadDotEnv(filePath) {
+  try {
+    if (!filePath || !existsSync(filePath)) return false;
+    const content = readFileSync(filePath, "utf8");
+    for (const rawLine of content.split(/\r?\n/)) {
+      let line = rawLine.trim();
+      if (!line || line.startsWith("#")) continue;
+      if (line.startsWith("export ")) line = line.slice(7).trim();
+      const eq = line.indexOf("=");
+      if (eq <= 0) continue;
+      const key = line.slice(0, eq).trim();
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+      if (Object.prototype.hasOwnProperty.call(process.env, key) && process.env[key] !== "") continue;
+
+      let value = line.slice(eq + 1).trim();
+      const quoted =
+        value.length >= 2 &&
+        ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")));
+      if (quoted) {
+        const quote = value[0];
+        value = value.slice(1, -1);
+        if (quote === '"') {
+          value = value
+            .replace(/\\n/g, "\n")
+            .replace(/\\r/g, "\r")
+            .replace(/\\t/g, "\t")
+            .replace(/\\"/g, '"')
+            .replace(/\\\\/g, "\\");
+        }
+      } else {
+        const commentAt = value.search(/\s#/);
+        if (commentAt !== -1) value = value.slice(0, commentAt).trim();
+      }
+      process.env[key] = value;
+    }
+    return true;
+  } catch (err) {
+    console.warn(`[env] failed to read ${filePath}: ${err?.message || err}`);
+    return false;
+  }
+}
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -101,13 +149,22 @@ export function createServer(env = process.env) {
 const isMain = process.argv[1] ? import.meta.url === pathToFileURL(process.argv[1]).href : false;
 
 if (isMain) {
+  // Автозагрузка backend/.env (рядом с server.js): достаточно `node server.js`.
+  const dotEnvPath = fileURLToPath(new URL("./.env", import.meta.url));
+  const loadedDotEnv = loadDotEnv(dotEnvPath);
+
   const host = process.env.HOST || "127.0.0.1";
   const port = Number(process.env.PORT) || 8787;
   const server = createServer(process.env);
 
   server.listen(port, host, () => {
-    const mode = isStubMode(process.env) ? "stub" : "llm";
-    console.log(`[lgame-ai-proxy] listening on http://${host}:${port} (mode: ${mode})`);
+    const info = getLLMInfo(process.env);
+    console.log(`[lgame-ai-proxy] listening on http://${host}:${port}`);
+    console.log(
+      `[lgame-ai-proxy] LLM: ${info.provider}${info.model ? ` (${info.model})` : ""}` +
+        `${info.fallbackModel ? ` [fallback: ${info.fallbackModel}]` : ""}` +
+        `${info.reason ? ` — ${info.reason}` : ""}${loadedDotEnv ? " | backend/.env loaded" : ""}`,
+    );
     console.log(`[lgame-ai-proxy] POST /api/turn | GET /healthz | CORS: ${process.env.CORS_ORIGIN || "*"}`);
   });
 

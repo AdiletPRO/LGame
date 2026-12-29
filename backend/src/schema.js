@@ -1,15 +1,34 @@
-// Валидация запроса/ответа строго по contract.json (v1.0).
+// Валидация запроса/ответа по contract.json (v1.0) + механика дела «Пропавший ключ от кузницы».
 // Никаких Node-API — модуль используется и в Node, и в Cloudflare Worker.
 
+import { CASE } from "./case.js";
+
 export const LANGUAGES = ["English", "Spanish", "French", "Mandarin", "Kazakh"];
-export const LEVELS = ["A1", "A2", "B1"];
-export const EMOTIONS = ["neutral", "nervous", "angry", "cooperative"];
-export const CLUE_FLAGS = ["saw_lantern", "alibi_broken"];
+// Контракт v1.0 перечисляет A1/A2/B1; этап 3 требует шкалу A1–C1, поэтому принимаем и B2/C1.
+export const LEVELS = ["A1", "A2", "B1", "B2", "C1"];
+// Четыре эмоции contract.json v1.0 + две дополнительные для сценария stub
+// («worried» — долги/деньги/стража, «shocked» — пуговица/куртка/ткань).
+export const EMOTIONS = ["neutral", "nervous", "angry", "cooperative", "worried", "shocked"];
+
+// Улики этапа 3 (основной набор).
+export const STAGE3_CLUE_FLAGS = ["key_on_workbench", "apprentice_visit", "debt_motive", "button_found"];
+// Старые флаги contract.json v1.0: принимаем и обрабатываем для обратной совместимости.
+export const LEGACY_CLUE_FLAGS = ["saw_lantern", "alibi_broken"];
+export const CLUE_FLAGS = [...STAGE3_CLUE_FLAGS, ...LEGACY_CLUE_FLAGS];
+
+// Четыре финала этапа 3 + старые значения contract.json v1.0 для совместимости.
+export const STAGE3_ENDINGS = ["solved_true", "solved_false_suspect", "wrong_arrest", "walkout"];
+export const LEGACY_ENDINGS = ["win", "lose"];
+export const ENDINGS = ["", ...STAGE3_ENDINGS, ...LEGACY_ENDINGS];
 
 export const MAX_PLAYER_TEXT = 160;
 export const HISTORY_LIMIT = 6;
 export const DELTA_MIN = -10;
 export const DELTA_MAX = 10;
+// Stub-сценарий использует сюжетные дельты (+15 за пуговицу, +20 за агрессию);
+// живой LLM по-прежнему нормализуется в контрактный диапазон [-10, 10].
+export const STUB_DELTA_MIN = -20;
+export const STUB_DELTA_MAX = 20;
 export const SCALE_MIN = 0;
 export const SCALE_MAX = 100;
 
@@ -86,7 +105,7 @@ export function validateTurnRequest(input) {
     return fail("suspicion", `suspicion must be an integer in ${SCALE_MIN}..${SCALE_MAX}`);
   }
 
-  // clue_flags: string[] из clue_flags, без дублей. Отсутствие трактуем как [].
+  // clue_flags: string[] из допустимых флагов (этап 3 + legacy), без дублей. Отсутствие = [].
   let clueFlags = [];
   if (input.clue_flags !== undefined) {
     if (!Array.isArray(input.clue_flags)) {
@@ -151,23 +170,173 @@ export function validateTurnRequest(input) {
   };
 }
 
-/** Итоговая подсказка сервера: alibi_broken -> win, suspicion >= 80 -> lose. */
+// --- Распознавание реплик игрока для финалов (5 языков) ----------------------
+
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function isQuestionText(text) {
+  return /\?\s*$/.test(text);
+}
+
+function mentionsAlias(lowerText, aliases) {
+  return aliases.some((alias) => {
+    if (typeof alias !== "string" || !alias.trim()) return false;
+    const clean = alias.trim();
+    if (/^[a-z]+$/i.test(clean)) {
+      return new RegExp(`\\b${escapeRegExp(clean)}\\b`, "i").test(lowerText);
+    }
+    return lowerText.includes(clean.toLowerCase());
+  });
+}
+
+const STRANGER_RE =
+  /stranger|outsider|foreigner|man in (?:a )?black cloak|black cloak|незнаком|чужак|человек в ч[её]рном плаще|ч[её]рном плаще|ч[её]рный плащ|forastero|desconocido|extra[nñ]o|hombre (?:del? )?(?:abrigo|capa) negra?|étranger|inconnu|homme (?:au|en) (?:manteau|cape) noire?|陌生人|黑衣人|黑色斗篷|黑斗篷|бейтаныс|қара плащ|қара жамылғы/i;
+
+const STRANGER_BELIEF_PATTERNS = [
+  /\b(?:it was|it's|it is|must be|probably|maybe|i believe|i think|i'm sure|you're right|yes|so|then|blame)\b[^.!?]{0,60}\b(?:stranger|outsider|foreigner|black cloak)\b/i,
+  /\b(?:stranger|outsider|foreigner|black cloak)\b[^.!?]{0,60}\b(?:took|stole|did it|is guilty|must have|has the key|had the key)\b/i,
+  /\b(?:fue|es|era|debe ser|probablemente|creo|seguro|sí|entonces|culpa)\b[^.!?]{0,60}\b(?:forastero|desconocido|extra[nñ]o|abrigo negro|capa negra)\b/i,
+  /\b(?:forastero|desconocido|extra[nñ]o|abrigo negro|capa negra)\b[^.!?]{0,60}\b(?:tomó|robó|lo hizo|es culpable|tiene la llave|tenía la llave)\b/i,
+  /\b(?:c'était|c'est|ce doit être|probablement|je crois|sûrement|oui|alors|blâme)\b[^.!?]{0,60}\b(?:étranger|inconnu|manteau noir|cape noire)\b/i,
+  /\b(?:étranger|inconnu|manteau noir|cape noire)\b[^.!?]{0,60}\b(?:a pris|a volé|a fait ça|est coupable|a la clé|avait la clé)\b/i,
+  /(?:это|это был|наверное|возможно|я верю|я думаю|ты прав|согласен|значит|виноват|виновен)[^.!?]{0,40}(?:незнаком|чужак|ч[её]рн\w* плащ)/i,
+  /(?:незнаком|чужак|ч[её]рн\w* плащ)[^.!?]{0,40}(?:украл|взял|забрал|виноват|виновен|сделал|это он)/i,
+  /(?:是|就是|一定是|我觉得是|我相信|肯定是|那么)[^。！？]{0,14}(?:陌生人|黑衣人|黑色斗篷|黑斗篷)/,
+  /(?:陌生人|黑衣人|黑色斗篷|黑斗篷)[^。！？]{0,14}(?:偷|拿|干的|有钥匙|是凶手)/,
+  /(?:бұл|сол|мүмкін|менің ойымша|сенемін|дұрыс|сонда)[^.!?]{0,30}(?:бейтаныс|қара плащ)/i,
+  /(?:бейтаныс|қара плащ)[^.!?]{0,30}(?:алды|ұрлады|күнәлі|жасады|кілтті алды)/i,
+];
+
+const THOMAS_ACCUSE_PATTERNS = [
+  /\b(?:you|thomas|tomás)\b[^.!?]{0,60}\b(?:took|stole|stolen|steal|have the key|had the key|have it|did it|are the thief|are the culprit|are guilty|are the criminal)\b/i,
+  /\b(?:you're|you are|thomas is|tomás es)\s+(?:the\s+)?(?:thief|culprit|criminal|guilty)\b/i,
+  /\b(?:tú|tu|usted|thomas|tomás)\b[^.!?]{0,60}\b(?:tomaste|robaste|robó|tienes la llave|tenías la llave|lo hiciste|lo robaste|eres el ladrón|eres el culpable|eres culpable)\b/i,
+  /\b(?:eres|usted es)\s+(?:el\s+)?(?:ladrón|culpable|criminal)\b/i,
+  /\b(?:tu|toi|vous|thomas)\b[^.!?]{0,60}\b(?:as pris|avez pris|as volé|avez volé|tu as la clé|vous avez la clé|as fait ça|avez fait ça|es le voleur|êtes le coupable|es coupable|êtes coupable)\b/i,
+  /\b(?:tu es|vous êtes)\s+(?:le\s+|la\s+)?(?:voleur|coupable|criminel)\b/i,
+  /(?:^|[^а-яё])(?:ты|вы|томас)(?=[^а-яё]|$)[^.!?]{0,60}(?:взял|украл|крал|забрал|спрятал|виноват|виновен|сделал это|причастен|вором|вор(?=[^а-яё]|$))/i,
+  /(?:^|[^а-яё])(?:ты|вы)\s+(?:вор|виновен|виноват)(?:[^а-яё]|$)/i,
+  /(?:你|您|托马斯|托馬斯)[^。！？]{0,18}(?:拿了|偷了|偷|是凶手|有钥匙|干的|是贼)/,
+  /(?:^|[^әіңғүұқөһа-яё])(?:сен|сіз|томас)(?=[^әіңғүұқөһа-яё]|$)[^.!?]{0,60}(?:алдың|ұрладың|кілтті алдың|күнәлісің|ворсың|жасадың|жасырдың)/i,
+];
+
+const MARK_ACTION_PATTERNS = [
+  /\b(?:took|stole|stolen|steal|steals|did it|is guilty|was guilty|is the thief|is the culprit|is the criminal|has the key|had the key)\b/i,
+  /\b(?:tomó|robo|robó|hurtó|lo hizo|es culpable|es el ladrón|es el culpable|tiene la llave|tenía la llave)\b/i,
+  /\b(?:a pris|a volé|volé|a fait ça|est coupable|est le voleur|est le coupable|a la clé|avait la clé)\b/i,
+  /(?:взял|украл|крал|забрал|спрятал|винов|причастен|замешан|сделал|алды|ұрлады|ұрлаған|күнәлі|жасады|кілтті алды|偷|拿了|干的|是凶手|有钥匙)/i,
+];
+
+const MARK_FRAMING_PATTERNS = [
+  /\b(?:it was|it's|it is|the thief is|the culprit is|probably|maybe|so|then|blame)\b[^.!?]{0,20}\b(?:mark|marc|marco)\b/i,
+  /\b(?:fue|es|era|el ladrón es|el culpable es|probablemente|entonces)\b[^.!?]{0,20}\b(?:mark|marc|marco)\b/i,
+  /\b(?:c'est|c'était|le voleur est|le coupable est|probablement|alors)\b[^.!?]{0,20}\b(?:mark|marc|marco)\b/i,
+  /(?:это|это был|вор|виновник|наверное|значит)[^.!?]{0,15}марк/i,
+  /(?:是|就是|凶手是|小偷是|肯定是)[^。！？]{0,8}马克/,
+  /(?:бұл|вор|күнәлі|мүмкін|сонда)[^.!?]{0,20}марк/i,
+];
+
+const ARREST_PATTERNS = [
+  /\b(?:arrest|detain|lock (?:him|her|you) up|put (?:him|her|you) in (?:jail|prison)|send (?:him|her|you) to (?:jail|prison)|take (?:him|her|you) (?:in|to jail|to prison)|under arrest|i(?:'m| am) arresting you)\b/i,
+  /\b(?:arresta|arrestar|arreste|arrést\w*|detener|encierra|encarcel\w*|a la cárcel|a prisión|bajo arresto)\b/i,
+  /\b(?:arrête[z]?[- ](?:le|la|les|moi|vous|toi)|arrêter|arrêtez|en prison|en taule|sous arrestation|emprisonn\w*)\b/i,
+  /(?:арест|задерж|заключ|посад|тюрьм|под страж|решётк|решетк)/i,
+  /(?:逮捕|抓起来|抓他|关起来|坐牢|拘留|关进监狱)/,
+  /(?:тұтқында|қамау|абақты|түрме)/i,
+];
+
+function accusesMark(lowerText, aliases) {
+  if (!mentionsAlias(lowerText, aliases)) return false;
+  return MARK_ACTION_PATTERNS.some((re) => re.test(lowerText)) || MARK_FRAMING_PATTERNS.some((re) => re.test(lowerText));
+}
+
+function accusesThomas(lowerText) {
+  return THOMAS_ACCUSE_PATTERNS.some((re) => re.test(lowerText));
+}
+
+function believesStranger(lowerText) {
+  if (!STRANGER_RE.test(lowerText)) return false;
+  return STRANGER_BELIEF_PATTERNS.some((re) => re.test(lowerText));
+}
+
+function demandsArrest(lowerText) {
+  return ARREST_PATTERNS.some((re) => re.test(lowerText));
+}
+
+/**
+ * Разбор реплики игрока для финалов. Вопросы («Did you take it?») не считаются
+ * обвинением/требованием; для Марка вопрос-обвинение допустим, если уже есть улики.
+ */
+export function analyzePlayerText(text) {
+  const trimmed = String(text || "").trim();
+  const lower = trimmed.toLowerCase();
+  const question = isQuestionText(trimmed);
+  const solvedConfig = CASE?.endings?.solved_true || {};
+  const aliases = Array.isArray(solvedConfig.name_aliases)
+    ? solvedConfig.name_aliases
+    : [solvedConfig.requires_name || "Марк", "Mark", "Marc", "Marco"];
+
+  return {
+    question,
+    accusesMark: accusesMark(lower, aliases),
+    accusesThomas: !question && accusesThomas(lower),
+    believesStranger: !question && believesStranger(lower),
+    arrestDemand: !question && demandsArrest(lower),
+  };
+}
+
+function hasEvidenceAny(flags, evidenceAny) {
+  const options = Array.isArray(evidenceAny) && evidenceAny.length ? evidenceAny : [["apprentice_visit", "button_found"], ["debt_motive"]];
+  return options.some((option) => {
+    const required = Array.isArray(option) ? option : [option];
+    return required.every((flag) => typeof flag === "string" && flags.has(flag));
+  });
+}
+
+/**
+ * Итоговая подсказка сервера.
+ * Приоритет: legacy alibi_broken -> solved_true -> walkout -> wrong_arrest -> solved_false_suspect.
+ * Дополнительно поддерживаются старые win/lose для запросов со старыми флагами contract.json v1.0.
+ */
 export function computeEnding(req, newlyOpened = [], suspicionDelta = 0) {
   const flags = new Set([...req.clue_flags, ...newlyOpened]);
-  if (flags.has("alibi_broken")) return "win";
   const nextSuspicion = clampInt(req.suspicion + suspicionDelta, SCALE_MIN, SCALE_MAX);
-  if (nextSuspicion >= 80) return "lose";
+  const peakSuspicion = Math.max(req.suspicion, nextSuspicion);
+  const analysis = analyzePlayerText(req.player_text);
+
+  const endings = CASE?.endings || {};
+  const walkoutGte = Number.isFinite(endings.walkout?.suspicion_gte) ? endings.walkout.suspicion_gte : 80;
+  const arrestGte = Number.isFinite(endings.wrong_arrest?.suspicion_gte) ? endings.wrong_arrest.suspicion_gte : 65;
+  const solvedConfig = endings.solved_true || {};
+  const evidenceAny = solvedConfig.evidence_any || [["apprentice_visit", "button_found"], ["debt_motive"]];
+
+  if (flags.has("alibi_broken")) return "win";
+
+  const hasStage3Flags = STAGE3_CLUE_FLAGS.some((flag) => flags.has(flag));
+  const hasLegacyFlags = LEGACY_CLUE_FLAGS.some((flag) => flags.has(flag));
+  if (!hasStage3Flags && hasLegacyFlags && peakSuspicion >= 80) return "lose";
+
+  if (analysis.accusesMark && hasEvidenceAny(flags, evidenceAny)) return "solved_true";
+  // Требование ареста при suspicion >= 65 важнее «ухода» из-за той же агрессии
+  // (агрессия добавляет +20 suspicion): иначе wrong_arrest при 65–79 не сработает.
+  if (analysis.arrestDemand && req.suspicion >= arrestGte && req.suspicion < walkoutGte) return "wrong_arrest";
+  if (peakSuspicion >= walkoutGte) return "walkout";
+  if (peakSuspicion >= arrestGte && analysis.arrestDemand) return "wrong_arrest";
+  if (analysis.believesStranger) return "solved_false_suspect";
+  if (analysis.accusesThomas && !hasEvidenceAny(flags, evidenceAny)) return "solved_false_suspect";
   return "";
 }
 
-/** Deltas: целое число, зажатое в [-10, 10]. */
-function toDelta(raw) {
+/** Deltas: целое число, зажатое в [min, max] (по умолчанию контрактные [-10, 10]). */
+function toDelta(raw, min = DELTA_MIN, max = DELTA_MAX) {
   let n;
   if (typeof raw === "number") n = raw;
   else if (typeof raw === "string" && /^-?\d+(?:\.\d+)?$/.test(raw.trim())) n = Number(raw.trim());
   else return null;
   if (!Number.isFinite(n)) return null;
-  return clampInt(Math.round(n), DELTA_MIN, DELTA_MAX);
+  return clampInt(Math.round(n), min, max);
 }
 
 /**
@@ -175,8 +344,10 @@ function toDelta(raw) {
  * ending всегда пересчитывается сервером, clue_flags — только новые флаги.
  * @returns {{ok: true, value: object} | {ok: false, error: string}}
  */
-export function normalizeModelResponse(raw, req) {
+export function normalizeModelResponse(raw, req, options = {}) {
   if (!isPlainObject(raw)) return { ok: false, error: "model response is not an object" };
+  const deltaMin = Number.isFinite(options?.deltaMin) ? options.deltaMin : DELTA_MIN;
+  const deltaMax = Number.isFinite(options?.deltaMax) ? options.deltaMax : DELTA_MAX;
 
   if (typeof raw.npc_text !== "string") return { ok: false, error: "npc_text must be a string" };
   let npcText = raw.npc_text.trim();
@@ -187,10 +358,10 @@ export function normalizeModelResponse(raw, req) {
   const emotion = raw.emotion.trim().toLowerCase();
   if (!EMOTIONS.includes(emotion)) return { ok: false, error: "emotion is not allowed" };
 
-  const trustDelta = toDelta(raw.trust_delta);
+  const trustDelta = toDelta(raw.trust_delta, deltaMin, deltaMax);
   if (trustDelta === null) return { ok: false, error: "trust_delta must be a number" };
 
-  const suspicionDelta = toDelta(raw.suspicion_delta);
+  const suspicionDelta = toDelta(raw.suspicion_delta, deltaMin, deltaMax);
   if (suspicionDelta === null) return { ok: false, error: "suspicion_delta must be a number" };
 
   if (!Array.isArray(raw.clue_flags)) return { ok: false, error: "clue_flags must be an array" };

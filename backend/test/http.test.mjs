@@ -1,14 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
-import { createServer } from "../server.js";
+import { createServer, loadDotEnv } from "../server.js";
 import worker from "../worker.js";
 
 const STUB_ENV = { LLM_PROVIDER: "stub" };
 
 function validRequest(overrides = {}) {
   return {
-    player_text: "Good evening, Master Thomas. Could you please tell me about the night the key disappeared?",
+    player_text: "Good evening, Master Thomas. Could you please help me? I want to ask about that night.",
     language: "English",
     level: "A2",
     trust: 50,
@@ -116,14 +119,14 @@ test("Cloudflare Worker: fetch handler supports turn, preflight, healthz and err
   const turnReq = new Request("https://example.workers.dev/api/turn", {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: "http://localhost" },
-    body: JSON.stringify(validRequest({ player_text: "I seen a lantern near your forge last night." })),
+    body: JSON.stringify(validRequest({ player_text: "I seen a button near the door." })),
   });
   const turnRes = await worker.fetch(turnReq, STUB_ENV);
   assert.equal(turnRes.status, 200);
   assert.equal(turnRes.headers.get("access-control-allow-origin"), "*");
   assert.equal(turnRes.headers.get("x-turn-source"), "stub");
   const turnBody = await turnRes.json();
-  assert.deepEqual(turnBody.clue_flags, ["saw_lantern"]);
+  assert.deepEqual(turnBody.clue_flags, ["button_found"]);
   assert.ok(turnBody.weak_spots.includes("past_tense"));
   assert.match(turnBody.grammar_note, /saw|Past Simple/i);
 
@@ -159,8 +162,73 @@ test("Cloudflare Worker: fetch handler supports turn, preflight, healthz and err
   assert.equal((await badField.json()).field, "language");
 });
 
-test("Cloudflare Worker: LLM failure inside Worker still returns HTTP 200 fallback", async () => {
+test("loadDotEnv: loads backend/.env style files without overriding existing env", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lgame-env-"));
+  const file = path.join(dir, ".env");
+  const prefix = "LGAME_DOTENV_TEST_";
+  const keys = ["A", "B", "C", "D", "E", "EXISTING"].map((k) => prefix + k);
+  const cleanup = () => {
+    for (const k of keys) delete process.env[k];
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {}
+  };
+  try {
+    process.env[prefix + "EXISTING"] = "from-env";
+    fs.writeFileSync(
+      file,
+      [
+        "# comment",
+        "",
+        `${prefix}A=from-file`,
+        `${prefix}B="quoted value"`,
+        `${prefix}C='single # not comment'`,
+        `${prefix}D=plain value # inline comment`,
+        `export ${prefix}E=exported`,
+        `${prefix}EXISTING=from-file`,
+        "INVALID LINE",
+      ].join("\n"),
+      "utf8",
+    );
+    assert.equal(loadDotEnv(file), true);
+    assert.equal(process.env[prefix + "A"], "from-file");
+    assert.equal(process.env[prefix + "B"], "quoted value");
+    assert.equal(process.env[prefix + "C"], "single # not comment");
+    assert.equal(process.env[prefix + "D"], "plain value");
+    assert.equal(process.env[prefix + "E"], "exported");
+    assert.equal(process.env[prefix + "EXISTING"], "from-env");
+    assert.equal(loadDotEnv(path.join(dir, "missing.env")), false);
+  } finally {
+    cleanup();
+  }
+});
+
+test("Node server: healthz reports provider, primary and fallback model for Gemini config without leaking key", async () => {
+  const server = createServer({
+    LLM_PROVIDER: "gemini",
+    LLM_API_KEY: "AIzaFakeKey123456",
+    GEMINI_MODEL: "gemini-3.6-flash",
+    GEMINI_FALLBACK_MODEL: "gemini-3.5-flash-lite",
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/healthz`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.mode, "gemini");
+    assert.equal(body.model, "gemini-3.6-flash");
+    assert.equal(body.fallback_model, "gemini-3.5-flash-lite");
+    assert.ok(!JSON.stringify(body).includes("AIzaFakeKey123456"));
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("Cloudflare Worker: LLM failure inside Worker rolls back to stub with HTTP 200", async () => {
   const originalFetch = globalThis.fetch;
+  const originalWarn = console.warn;
+  console.warn = () => {};
   globalThis.fetch = async () => new Response("upstream down", { status: 503 });
   try {
     const res = await worker.fetch(
@@ -169,16 +237,18 @@ test("Cloudflare Worker: LLM failure inside Worker still returns HTTP 200 fallba
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(validRequest({ suspicion: 90 })),
       }),
-      { LLM_API_KEY: "test-key", LLM_TIMEOUT_MS: "1000" },
+      { LLM_API_KEY: "sk-test-key-123456", LLM_TIMEOUT_MS: "1000" },
     );
     assert.equal(res.status, 200);
-    assert.equal(res.headers.get("x-turn-source"), "fallback");
+    assert.equal(res.headers.get("x-turn-source"), "stub-fallback");
     const body = await res.json();
-    assert.equal(body.ending, "lose");
-    assert.equal(body.trust_delta, 0);
-    assert.equal(body.suspicion_delta, 0);
+    assert.equal(body.ending, "walkout"); // suspicion 90 >= 80
+    assert.equal(body.emotion, "angry");
+    assert.equal(body.trust_delta, -5);
+    assert.equal(body.suspicion_delta, -2);
     assert.deepEqual(body.clue_flags, []);
   } finally {
     globalThis.fetch = originalFetch;
+    console.warn = originalWarn;
   }
 });
