@@ -8,7 +8,7 @@ extends HTTPRequest
 ##   ответ:   npc_text, emotion, trust_delta, suspicion_delta, clue_flags, grammar_note,
 ##            weak_spots, off_topic, ending
 
-@export var api_url: String = "http://127.0.0.1:8787/api/turn"
+@export var api_url: String = "https://lgame-ai-proxy.simajbar65.workers.dev/api/turn"
 
 ## Защита от двойной отправки: true, пока HTTPRequest не завершил текущий запрос.
 var is_busy: bool = false

@@ -5,7 +5,7 @@
 ## Подключение за 3 шага
 
 1. Скопируйте `integration/api_client.gd` в проект Godot, например в `res://scripts/api_client.gd`.
-2. Добавьте в сцену узел `HTTPRequest` (или создайте `TurnApiClient.new()` из кода) и повесьте на него этот скрипт. При необходимости укажите `api_url` в инспекторе (по умолчанию `http://127.0.0.1:8787/api/turn`).
+2. Добавьте в сцену узел `HTTPRequest` (или создайте `TurnApiClient.new()` из кода) и повесьте на него этот скрипт. При необходимости укажите `api_url` в инспекторе (по умолчанию задеплоенный Cloudflare Worker: `https://lgame-ai-proxy.simajbar65.workers.dev/api/turn`; для локальной разработки укажите `http://127.0.0.1:8787/api/turn`).
 3. Подключите сигналы `turn_received(data: Dictionary)` и `request_failed(error_message: String)`, затем вызывайте `send_turn(player_text, state)`. Полученный ответ применяйте через `apply_turn_to_state(state, data)`.
 
 ```gdscript
@@ -51,7 +51,9 @@ func _on_request_failed(error_message: String) -> void:
 
 ## Формат запроса
 
-`POST http://127.0.0.1:8787/api/turn`
+`POST https://lgame-ai-proxy.simajbar65.workers.dev/api/turn`
+
+Для локальной разработки с `backend/server.js`: `POST http://127.0.0.1:8787/api/turn`.
 
 ```json
 {
